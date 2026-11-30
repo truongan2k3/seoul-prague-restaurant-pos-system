@@ -1041,6 +1041,105 @@ input[type="search"] {
   }
 }
 
+/* Periodic Santa & reindeer sleigh gliding across the upper sky edge */
+@keyframes xmas-sleigh-flyby {
+  0% {
+    opacity: 0;
+    transform: translate3d(-26vw, 18px, 0) scale(0.92) rotate(-3deg);
+  }
+  4% {
+    opacity: 0.92;
+  }
+  24% {
+    opacity: 0.95;
+    transform: translate3d(46vw, 2px, 0) scale(1) rotate(-1deg);
+  }
+  44% {
+    opacity: 0.9;
+    transform: translate3d(114vw, 16px, 0) scale(0.92) rotate(2deg);
+  }
+  48%, 100% {
+    opacity: 0;
+    transform: translate3d(118vw, 18px, 0) scale(0.92);
+  }
+}
+
+/* Floor map top-rim mini sleigh gliding strictly along the map snow edge */
+@keyframes xmas-map-sleigh {
+  0% {
+    opacity: 0;
+    transform: translate3d(-160px, 2px, 0) rotate(-1.5deg);
+  }
+  8% {
+    opacity: 0.95;
+  }
+  46% {
+    opacity: 0.95;
+    transform: translate3d(calc(100vw + 80px), 0px, 0) rotate(1deg);
+  }
+  52%, 100% {
+    opacity: 0;
+    transform: translate3d(calc(100vw + 120px), 2px, 0);
+  }
+}
+
+/* Periodic winter gift sled cruising along the bottom snow edge */
+@keyframes xmas-bottom-express {
+  0% {
+    opacity: 0;
+    transform: translate3d(112vw, 0, 0);
+  }
+  5% {
+    opacity: 0.9;
+  }
+  42% {
+    opacity: 0.9;
+    transform: translate3d(-24vw, 0, 0);
+  }
+  46%, 100% {
+    opacity: 0;
+    transform: translate3d(-28vw, 0, 0);
+  }
+}
+
+@keyframes xmas-reindeer-gallop {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-1.5deg);
+  }
+  50% {
+    transform: translate3d(0, -4px, 0) rotate(2deg);
+  }
+}
+
+@keyframes xmas-bell-sway {
+  0%, 100% {
+    transform: rotate(-4.5deg);
+  }
+  50% {
+    transform: rotate(4.5deg);
+  }
+}
+
+@keyframes xmas-peek-bob {
+  0%, 100% {
+    transform: translate3d(0, 2px, 0) rotate(-1deg);
+  }
+  50% {
+    transform: translate3d(0, -3px, 0) rotate(1.2deg);
+  }
+}
+
+@keyframes xmas-star-glow {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
 .xmas-snowflake {
   animation-name: xmas-snow-fall;
   animation-timing-function: linear;
@@ -1059,8 +1158,49 @@ input[type="search"] {
   animation: xmas-edge-shimmer 4.5s ease-in-out infinite;
 }
 
+.xmas-sleigh-flyby {
+  animation: xmas-sleigh-flyby 28s linear 2s infinite;
+  will-change: transform, opacity;
+}
+
+.xmas-map-sleigh {
+  animation: xmas-map-sleigh 24s linear 1.5s infinite;
+  will-change: transform, opacity;
+}
+
+.xmas-bottom-express {
+  animation: xmas-bottom-express 34s linear 13s infinite;
+  will-change: transform, opacity;
+}
+
+.xmas-reindeer-gallop {
+  animation: xmas-reindeer-gallop 1.15s ease-in-out infinite;
+}
+
+.xmas-bell-sway {
+  transform-origin: top center;
+  animation: xmas-bell-sway 4.2s ease-in-out infinite;
+}
+
+.xmas-peek-bob {
+  transform-origin: bottom center;
+  animation: xmas-peek-bob 3.6s ease-in-out infinite;
+}
+
+.xmas-star-glow {
+  transform-origin: center;
+  animation: xmas-star-glow 2.4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .xmas-snowflake { animation: none; opacity: 0.25; transform: none; }
   .xmas-twinkle-bulb { animation: none; opacity: 0.85; }
   .xmas-edge-glow { animation: none; opacity: 0.75; }
+  .xmas-sleigh-flyby,
+  .xmas-map-sleigh,
+  .xmas-bottom-express { animation: none; display: none; }
+  .xmas-reindeer-gallop,
+  .xmas-bell-sway,
+  .xmas-peek-bob,
+  .xmas-star-glow { animation: none; }
 }

@@ -19,6 +19,7 @@ import { ConnectionStatusProvider } from "@/contexts/connection-status-context";
 import { LuxuryPreloader } from "@/components/luxury-preloader";
 import { AppBrandingIcons } from "@/components/app-branding-icons";
 import { BrowserCompatibility } from "@/components/browser-compatibility";
+import { ChristmasThemeOverlay } from "@/components/christmas-theme-overlay";
 
 function PinGateWrapper({ children }: { children: React.ReactNode }) {
   const { settings } = useSettings();
@@ -32,6 +33,7 @@ function PinGateWrapper({ children }: { children: React.ReactNode }) {
         <ConnectionStatusBadge>
           <UnsavedWorkProvider>
             {children}
+            <ChristmasThemeOverlay />
             <AdminBroadcastListener />
             <AdminRefreshListener />
             <PagePresenceTracker />

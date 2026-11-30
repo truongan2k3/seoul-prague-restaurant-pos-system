@@ -58,6 +58,8 @@ export interface ServerScreenConfig {
    * Default false (English primary as usual).
    */
   kitchenChinesePrimary?: boolean;
+  /** Restaurant-wide festive Christmas visual theme synchronized across all screens. */
+  christmasThemeEnabled?: boolean;
 }
 export type NavId =
   | "map"
@@ -333,6 +335,8 @@ export interface AppSettings {
   voucher: VoucherConfig;
   /** Kitchen/Bar server screen language + rotation settings */
   serverScreen: ServerScreenConfig;
+  /** Restaurant-wide festive Christmas winter theme (POS, Client, KDS, Bar, Web). */
+  christmasThemeEnabled: boolean;
   /**
    * Sidebar nav tabs hidden restaurant-wide (UI only).
    * `settings` is never hideable and must not appear here.

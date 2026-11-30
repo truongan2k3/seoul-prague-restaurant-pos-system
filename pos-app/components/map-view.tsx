@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { X } from "lucide-react";
 import { HeaderClockWithStatus } from "@/components/connection-status-badge";
+import { MapFloorChristmasEdges } from "@/components/christmas-theme-overlay";
 import { MapReservationTicker } from "@/components/map-reservation-ticker";
 import { NotificationBell } from "@/components/notification-bell";
 import { GeneralKitchenMessageButton } from "@/components/general-kitchen-message-button";
@@ -314,7 +315,9 @@ export function MapView({
       </div>}
 
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="min-h-0 flex-1 overflow-auto p-2 sm:p-3 md:p-4">
+        <div className="relative min-h-0 flex-1 overflow-hidden">
+          {settings.christmasThemeEnabled && <MapFloorChristmasEdges />}
+          <div className="h-full overflow-auto p-2 sm:p-3 md:p-4">
         {/* Responsive grid — mobile, tablet, smaller desktops */}
         <div className="xl:hidden">
           {editMode && (
@@ -395,6 +398,7 @@ export function MapView({
             );
           })}
         </div>
+          </div>
         </div>
 
         <MapReservationTicker reservations={plannedReservations} selectedId={assignment.selectedId} busyId={assignment.busyId}

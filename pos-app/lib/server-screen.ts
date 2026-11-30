@@ -56,6 +56,7 @@ export const DEFAULT_SERVER_SCREEN_CONFIG: ServerScreenConfig = {
   showChineseForGrill: true,
   forceChineseMenuItemIds: [],
   kitchenChinesePrimary: false,
+  christmasThemeEnabled: false,
 };
 
 const LANG_SET = new Set<LanguageCode>(["en", "cs", "vi"]);
@@ -151,6 +152,12 @@ export function parseServerScreenConfig(raw: unknown): ServerScreenConfig {
         : typeof row.kitchen_chinese_primary === "boolean"
           ? row.kitchen_chinese_primary
           : false,
+    christmasThemeEnabled:
+      typeof row.christmasThemeEnabled === "boolean"
+        ? row.christmasThemeEnabled
+        : typeof row.christmas_theme_enabled === "boolean"
+          ? row.christmas_theme_enabled
+          : false,
   };
 }
 
@@ -165,6 +172,7 @@ export function serverScreenConfigToDb(config: ServerScreenConfig) {
     showChineseForGrill: Boolean(config.showChineseForGrill),
     forceChineseMenuItemIds: parseForceChineseMenuItemIds(config.forceChineseMenuItemIds),
     kitchenChinesePrimary: Boolean(config.kitchenChinesePrimary),
+    christmasThemeEnabled: Boolean(config.christmasThemeEnabled),
   };
 }
 

@@ -210,6 +210,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
     languages: [...DEFAULT_SERVER_SCREEN_CONFIG.languages],
     forceChineseMenuItemIds: [...DEFAULT_SERVER_SCREEN_CONFIG.forceChineseMenuItemIds],
   },
+  christmasThemeEnabled: false,
   hiddenSidebarNav: [],
   sidebarNavOrder: [...DEFAULT_SIDEBAR_NAV_ORDER],
 };
@@ -583,6 +584,7 @@ function mapSettingsRow(row: SettingsRow): AppSettings {
     guestAnnouncementBanner: parseGuestAnnouncementBanner(row.guest_announcement_banner),
     voucher: parseVoucherConfig(row.voucher_config),
     serverScreen: parseServerScreenConfig(row.server_screen_config),
+    christmasThemeEnabled: Boolean(parseServerScreenConfig(row.server_screen_config).christmasThemeEnabled),
     hiddenSidebarNav: parseHiddenSidebarNav(row.sidebar_nav_hidden),
     sidebarNavOrder: normalizeSidebarNavOrder(row.sidebar_nav_order),
   };
@@ -765,8 +767,14 @@ function mapSettingsToRow(partial: Partial<AppSettings>): Record<string, unknown
   if (partial.voucher !== undefined) {
     payload.voucher_config = voucherConfigToDb(partial.voucher);
   }
-  if (partial.serverScreen !== undefined) {
-    payload.server_screen_config = serverScreenConfigToDb(partial.serverScreen);
+  if (partial.serverScreen !== undefined || partial.christmasThemeEnabled !== undefined) {
+    const mergedServerScreen = {
+      ...(partial.serverScreen ?? DEFAULT_SERVER_SCREEN_CONFIG),
+      ...(partial.christmasThemeEnabled !== undefined
+        ? { christmasThemeEnabled: partial.christmasThemeEnabled }
+        : {}),
+    };
+    payload.server_screen_config = serverScreenConfigToDb(mergedServerScreen);
   }
   if (partial.hiddenSidebarNav !== undefined) {
     payload.sidebar_nav_hidden = parseHiddenSidebarNav(partial.hiddenSidebarNav);
@@ -1022,6 +1030,7 @@ export type SettingsPageDraft = PrinterBillSettingsDraft &
     | "guestAnnouncementBanner"
     | "voucher"
     | "serverScreen"
+    | "christmasThemeEnabled"
     | "hiddenSidebarNav"
     | "sidebarNavOrder"
   >;
@@ -1115,6 +1124,7 @@ export function pickSettingsPageDraft(settings: AppSettings): SettingsPageDraft 
       languages: [...settings.serverScreen.languages],
       forceChineseMenuItemIds: [...(settings.serverScreen.forceChineseMenuItemIds ?? [])],
     },
+    christmasThemeEnabled: settings.christmasThemeEnabled,
     hiddenSidebarNav: [...settings.hiddenSidebarNav],
     sidebarNavOrder: normalizeSidebarNavOrder(settings.sidebarNavOrder),
   };

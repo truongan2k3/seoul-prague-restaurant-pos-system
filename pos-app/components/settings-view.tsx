@@ -58,7 +58,7 @@ import {
   uploadBusinessLogoAction,
 } from "@/src/lib/business-auth-actions";
 import { canManageStaff } from "@/lib/staff-roles";
-import { Activity, Monitor, Plus, Printer, Save, Tablet, Trash2, Tv } from "lucide-react";
+import { Activity, Monitor, Plus, Printer, Save, Snowflake, Sparkles, Tablet, Trash2, Tv } from "lucide-react";
 import { pingPrintBridge, pingPrinter, scanLanPrinters } from "@/src/lib/print-bridge-client";
 
 const RECEIPT_FONT_LABEL_KEYS: Record<ReceiptFontFamily, TranslationKey> = {
@@ -1350,6 +1350,59 @@ export function SettingsView({
 
         {activeSettingsTab === "display" && (
         <div className="mx-auto grid max-w-5xl grid-cols-1 gap-6">
+          <section className="relative overflow-hidden rounded-xl border border-[#C9A88B]/30 bg-gradient-to-br from-[#161213] via-[#121215] to-[#0f172a] p-4 text-white shadow-sm sm:p-6">
+            <div className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-[#C9A88B]/10 blur-2xl" />
+            <div className="relative flex flex-wrap items-start justify-between gap-4">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Snowflake className="h-5 w-5 text-sky-300" aria-hidden="true" />
+                  <h2 className="font-semibold text-[#F5EDE4]">
+                    {translate("settingsSeasonalThemeTitle")}
+                  </h2>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                      draft.christmasThemeEnabled
+                        ? "border border-emerald-400/40 bg-emerald-500/15 text-emerald-200"
+                        : "border border-white/15 bg-white/5 text-white/60"
+                    }`}
+                  >
+                    <Sparkles className="h-3 w-3" aria-hidden="true" />
+                    {draft.christmasThemeEnabled
+                      ? translate("settingsChristmasThemeActive")
+                      : translate("settingsChristmasThemeInactive")}
+                  </span>
+                </div>
+                <p className="mt-1.5 text-xs leading-relaxed text-white/65">
+                  {translate("settingsSeasonalThemeHint")}
+                </p>
+              </div>
+            </div>
+
+            <label className="relative mt-4 flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-white/12 bg-black/25 px-4 py-3.5 transition hover:border-[#C9A88B]/40">
+              <div>
+                <p className="text-sm font-semibold text-[#F5EDE4]">
+                  {translate("settingsChristmasThemeLabel")}
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-white/60">
+                  {translate("settingsChristmasThemeDesc")}
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={draft.christmasThemeEnabled}
+                onChange={(event) => {
+                  const enabled = event.target.checked;
+                  updateDraft("christmasThemeEnabled", enabled);
+                  updateDraft("serverScreen", {
+                    ...draft.serverScreen,
+                    christmasThemeEnabled: enabled,
+                  });
+                }}
+                className="h-5 w-5 shrink-0 rounded border-white/25 accent-[#C9A88B]"
+              />
+            </label>
+          </section>
+
           <section className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800 sm:p-6">
             <h2 className="font-semibold text-gray-900 dark:text-gray-100">
               {translate("settingsDisplayCurrency")}

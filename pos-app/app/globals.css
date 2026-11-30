@@ -999,3 +999,68 @@ input[type="search"] {
   .dish-line-status { transition: none; }
   .dish-layout-section[data-state="done"] .dish-line-status { animation: none; }
 }
+
+/* Festive Christmas winter theme — GPU-composited, strictly non-blocking. */
+@keyframes xmas-snow-fall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -8vh, 0) rotate(0deg);
+  }
+  10% {
+    opacity: var(--xmas-alpha, 0.45);
+  }
+  50% {
+    transform: translate3d(var(--xmas-sway, 18px), 50vh, 0) rotate(120deg);
+  }
+  88% {
+    opacity: var(--xmas-alpha, 0.45);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--xmas-drift, -14px), 108vh, 0) rotate(240deg);
+  }
+}
+
+@keyframes xmas-twinkle {
+  0%, 100% {
+    opacity: 0.42;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes xmas-edge-shimmer {
+  0%, 100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.92;
+  }
+}
+
+.xmas-snowflake {
+  animation-name: xmas-snow-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
+.xmas-twinkle-bulb {
+  animation-name: xmas-twinkle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  transform-origin: center;
+}
+
+.xmas-edge-glow {
+  animation: xmas-edge-shimmer 4.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xmas-snowflake { animation: none; opacity: 0.25; transform: none; }
+  .xmas-twinkle-bulb { animation: none; opacity: 0.85; }
+  .xmas-edge-glow { animation: none; opacity: 0.75; }
+}

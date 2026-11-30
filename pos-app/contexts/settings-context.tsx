@@ -107,6 +107,15 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       delete remaining.reservationCapacityLimitsEnabled;
       delete remaining.reservationDurationMinutes;
       delete remaining.reservationBufferMinutes;
+      if (remaining.christmasThemeEnabled !== undefined || remaining.serverScreen !== undefined) {
+        remaining.serverScreen = {
+          ...(remaining.serverScreen ?? settings.serverScreen),
+          christmasThemeEnabled:
+            remaining.christmasThemeEnabled ??
+            remaining.serverScreen?.christmasThemeEnabled ??
+            settings.christmasThemeEnabled,
+        };
+      }
       const { data, error: saveError } = Object.keys(remaining).length
         ? await updateAppSettings(remaining, businessId)
         : await fetchAppSettings(businessId);
@@ -122,7 +131,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       }
       return true;
     },
-    [businessId, settings.reservationDurationMinutes],
+    [businessId, settings.reservationDurationMinutes, settings.serverScreen, settings.christmasThemeEnabled],
   );
 
   const savePrinterBillSettings = useCallback(

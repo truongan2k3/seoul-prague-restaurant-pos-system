@@ -1,11 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, Fragment } from "react";
-import { AlertTriangle, Banknote, Calendar, ChevronLeft, ChevronRight, CreditCard, Eye, Pencil, Percent, Ticket } from "lucide-react";
+import { AlertTriangle, Banknote, Calendar, CalendarCheck, ChevronLeft, ChevronRight, CreditCard, Eye, Filter, Pencil, Percent, Ticket, X } from "lucide-react";
 import { HeaderClockWithStatus } from "@/components/connection-status-badge";
 import { DateRangeInputs } from "@/components/date-range-inputs";
 import { HistoryAnalyticsDashboard } from "@/components/history-analytics-dashboard";
 import { historyDates, historyUtcRange, historyChangeMatches, publishHistoryFinancialChange, subscribeHistoryFinancialChanges, type HistoryAnalytics } from "@/lib/history-analytics";
+import {
+  activeHistoryFilterCount,
+  countHistoryAttributeMatches,
+  DEFAULT_HISTORY_ATTRIBUTE_FILTERS,
+  filterHistorySalesByAttributes,
+  type HistoryAttributeFilterKey,
+  type HistoryAttributeFilters,
+} from "@/lib/history-filters";
 import { todayIsoDateInVenue, venueWallTimeToUtc, formatInVenueTz } from "@/lib/venue-timezone";
 import { OrderHistoryModal } from "@/components/order-history-modal";
 import { SaleDiscountCodeBadges } from "@/components/sale-discount-code-badges";
@@ -89,6 +97,8 @@ export function HistoryView({ menuItems, onSaleUpdated }: HistoryViewProps) {
   const [customFrom, setCustomFrom] = useState(() => todayIsoDateInVenue());
   const [customTo, setCustomTo] = useState(() => todayIsoDateInVenue());
   const [paymentFilter, setPaymentFilter] = useState<HistoryPaymentFilter>("all");
+  const [attributeFilters, setAttributeFilters] = useState<HistoryAttributeFilters>(DEFAULT_HISTORY_ATTRIBUTE_FILTERS);
+  const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const [listMode, setListMode] = useState<HistoryListMode>("orders");
   const [page, setPage] = useState(1);
   const [selectedSale, setSelectedSale] = useState<SaleRecord | null>(null);
@@ -99,6 +109,7 @@ export function HistoryView({ menuItems, onSaleUpdated }: HistoryViewProps) {
   const requests = useRef(0);
   const cancelRequests = useRef(0);
   const datePickerInputRef = useRef<HTMLInputElement>(null);
+  const filterMenuRef = useRef<HTMLDivElement>(null);
   const listCache = useRef(new Map<string, { dates: {from:string;to:string}; rows: SaleRecord[]; expires: number }>());
 
 
@@ -145,9 +156,44 @@ export function HistoryView({ menuItems, onSaleUpdated }: HistoryViewProps) {
     }).catch(cause=>{if(request===cancelRequests.current)setError(cause instanceof Error?cause.message:"Cancellation logs unavailable");});
     return()=>{cancelRequests.current++;};
   },[listMode,activeRange,cancelRefresh]);
-  const filteredSales = useMemo(()=>sales.filter(sale=>
+  const basePeriodSales = useMemo(()=>sales.filter(sale=>
     sale.closedAt>=activeRange.start && sale.closedAt<=activeRange.end && !isCancelOnlyAuditSale(sale) && (paymentFilter==="all"||sale.paymentMethod===paymentFilter)
   ),[sales,paymentFilter,activeRange]);
+
+  const attributeCounts = useMemo(
+    () => countHistoryAttributeMatches(basePeriodSales),
+    [basePeriodSales],
+  );
+
+  const filteredSales = useMemo(
+    () => filterHistorySalesByAttributes(basePeriodSales, attributeFilters),
+    [basePeriodSales, attributeFilters],
+  );
+
+  const activeFilterCount = activeHistoryFilterCount(attributeFilters);
+
+  const toggleAttributeFilter = (key: HistoryAttributeFilterKey) => {
+    setAttributeFilters((prev) => ({ ...prev, [key]: !prev[key] }));
+    if (listMode !== "orders") setListMode("orders");
+  };
+
+  useEffect(() => {
+    if (!filterMenuOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (filterMenuRef.current && !filterMenuRef.current.contains(event.target as Node)) {
+        setFilterMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setFilterMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [filterMenuOpen]);
 
   const cancelledItems = useMemo(() => {
     const fromSales = collectCancelledItemsFromSales(cancelSnapshots.length ? cancelSnapshots : sales);
@@ -157,7 +203,7 @@ export function HistoryView({ menuItems, onSaleUpdated }: HistoryViewProps) {
 
   useEffect(() => {
     setPage(1);
-  }, [period, paymentFilter, selectedDates, listMode]);
+  }, [period, paymentFilter, attributeFilters, selectedDates, listMode]);
 
   const listLength = listMode === "cancelled" ? cancelledItems.length : filteredSales.length;
   const totalPages = Math.max(1, Math.ceil(listLength / HISTORY_PAGE_SIZE));
@@ -364,11 +410,11 @@ export function HistoryView({ menuItems, onSaleUpdated }: HistoryViewProps) {
               ) : null}
             </div>
 
-            <div className="mt-2.5 flex items-center gap-2 overflow-x-auto pb-0.5">
+            <div className="mt-2.5 flex flex-wrap items-center gap-2 pb-0.5">
               <p className="shrink-0 whitespace-nowrap text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
                 {translate("paymentMethod")}
               </p>
-              <div className="flex shrink-0 gap-1.5">
+              <div className="flex shrink-0 flex-wrap gap-1.5">
                 {PAYMENT_OPTIONS.map((option) => (
                   <button
                     key={option}
@@ -382,6 +428,146 @@ export function HistoryView({ menuItems, onSaleUpdated }: HistoryViewProps) {
                   </button>
                 ))}
               </div>
+
+              <div ref={filterMenuRef} className="relative flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-expanded={filterMenuOpen}
+                  aria-haspopup="menu"
+                  onClick={() => setFilterMenuOpen((open) => !open)}
+                  className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                    activeFilterCount > 0 || filterMenuOpen
+                      ? "border-amber-500/60 bg-amber-500/15 text-amber-800 dark:border-[#C9A88B]/60 dark:bg-[#C9A88B]/15 dark:text-[#F5EDE4]"
+                      : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800"
+                  }`}
+                >
+                  <Filter className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{translate("historyFiltersBtn")}</span>
+                  {activeFilterCount > 0 && (
+                    <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#C9A88B] px-1 text-[10px] font-bold text-[#0B0B0C]">
+                      {activeFilterCount}
+                    </span>
+                  )}
+                </button>
+
+                {attributeFilters.discount && (
+                  <button
+                    type="button"
+                    onClick={() => toggleAttributeFilter("discount")}
+                    className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300"
+                  >
+                    <Percent className="h-3 w-3" aria-hidden="true" />
+                    <span>{translate("historyFilterDiscount")}</span>
+                    <X className="h-3 w-3 opacity-75" aria-hidden="true" />
+                  </button>
+                )}
+                {attributeFilters.reservation && (
+                  <button
+                    type="button"
+                    onClick={() => toggleAttributeFilter("reservation")}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#C9A88B]/40 bg-[#C9A88B]/15 px-2.5 py-1 text-xs font-medium text-[#8B6A4E] dark:text-[#E8D5C4]"
+                  >
+                    <CalendarCheck className="h-3 w-3" aria-hidden="true" />
+                    <span>{translate("historyFilterReservation")}</span>
+                    <X className="h-3 w-3 opacity-75" aria-hidden="true" />
+                  </button>
+                )}
+                {attributeFilters.adjusted && (
+                  <button
+                    type="button"
+                    onClick={() => toggleAttributeFilter("adjusted")}
+                    className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-xs font-medium text-amber-700 dark:text-amber-300"
+                  >
+                    <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                    <span>{translate("historyFilterAdjusted")}</span>
+                    <X className="h-3 w-3 opacity-75" aria-hidden="true" />
+                  </button>
+                )}
+
+                {filterMenuOpen && (
+                  <div
+                    role="menu"
+                    aria-label={translate("historyFiltersBtn")}
+                    className="absolute left-0 top-full z-40 mt-1.5 w-72 rounded-xl border border-gray-200 bg-white p-2 shadow-2xl dark:border-gray-700 dark:bg-gray-900"
+                  >
+                    <div className="mb-1.5 flex items-center justify-between px-2 py-1">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                        {translate("historyFiltersBtn")}
+                      </span>
+                      {activeFilterCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setAttributeFilters(DEFAULT_HISTORY_ATTRIBUTE_FILTERS)}
+                          className="text-xs font-medium text-[#8B1E2D] hover:underline dark:text-[#C9A88B]"
+                        >
+                          {translate("historyFilterReset")}
+                        </button>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      role="menuitemcheckbox"
+                      aria-checked={attributeFilters.discount}
+                      onClick={() => toggleAttributeFilter("discount")}
+                      className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${
+                        attributeFilters.discount
+                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                          : "text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800"
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Percent className="h-4 w-4 text-emerald-500" strokeWidth={2.5} aria-hidden="true" />
+                        <span>{translate("historyFilterDiscount")}</span>
+                      </span>
+                      <span className="rounded-full bg-black/10 px-2 py-0.5 text-[11px] tabular-nums dark:bg-white/10">
+                        {attributeCounts.discount}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitemcheckbox"
+                      aria-checked={attributeFilters.reservation}
+                      onClick={() => toggleAttributeFilter("reservation")}
+                      className={`mt-1 flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${
+                        attributeFilters.reservation
+                          ? "bg-[#C9A88B]/20 text-[#8B6A4E] dark:text-[#E8D5C4]"
+                          : "text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800"
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <CalendarCheck className="h-4 w-4 text-[#C9A88B]" strokeWidth={2.2} aria-hidden="true" />
+                        <span>{translate("historyFilterReservation")}</span>
+                      </span>
+                      <span className="rounded-full bg-black/10 px-2 py-0.5 text-[11px] tabular-nums dark:bg-white/10">
+                        {attributeCounts.reservation}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitemcheckbox"
+                      aria-checked={attributeFilters.adjusted}
+                      onClick={() => toggleAttributeFilter("adjusted")}
+                      className={`mt-1 flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${
+                        attributeFilters.adjusted
+                          ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                          : "text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800"
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <AlertTriangle className="h-4 w-4 text-amber-500" strokeWidth={2.5} aria-hidden="true" />
+                        <span>{translate("historyFilterAdjusted")}</span>
+                      </span>
+                      <span className="rounded-full bg-black/10 px-2 py-0.5 text-[11px] tabular-nums dark:bg-white/10">
+                        {attributeCounts.adjusted}
+                      </span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
               {!showingCancelled && <div className="ml-auto flex shrink-0 gap-2 pl-2">
                 <button type="button" disabled={loading} className="min-h-10 rounded-lg border border-[#C9A88B]/30 px-3 text-sm text-[#DCC1A5] disabled:opacity-40" onClick={()=>void downloadHistory(false)}>CSV</button>
                 <button type="button" disabled={loading} className="min-h-10 rounded-lg border border-[#C9A88B]/30 px-3 text-sm text-[#DCC1A5] disabled:opacity-40" onClick={()=>void downloadHistory(true)}>Excel</button>
@@ -389,7 +575,7 @@ export function HistoryView({ menuItems, onSaleUpdated }: HistoryViewProps) {
             </div>
           </section>
 
-          {!showingCancelled && <HistoryAnalyticsDashboard dates={selectedDates} payment={paymentFilter} monthComparison={period==="month"} sales={filteredSales} salesLoading={loading||!!error} menuItems={menuItems} onData={setAnalytics}/>}
+          {!showingCancelled && <HistoryAnalyticsDashboard dates={selectedDates} payment={paymentFilter} monthComparison={period==="month"} sales={basePeriodSales} salesLoading={loading||!!error} menuItems={menuItems} onData={setAnalytics}/>}
           {showingCancelled && (
           <section className="rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
             <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">

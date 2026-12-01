@@ -27,27 +27,33 @@ function makeTable(label: string, occupiedAt: string | null): LiveTableAvailabil
   };
 }
 
-test("selectTopLongestSeatedTables hides section when fewer than 3 occupied tables", () => {
+test("selectTopLongestSeatedTables returns every occupied table when fewer than 5", () => {
   const now = new Date("2026-11-27T18:00:00Z").getTime();
   const res = selectTopLongestSeatedTables(
     [
-      makeTable("A1", "2026-11-27T17:00:00Z"),
-      makeTable("A2", "2026-11-27T17:30:00Z"),
+      makeTable("A1", "2026-11-27T17:30:00Z"),
+      makeTable("A2", "2026-11-27T17:00:00Z"),
       makeTable("A3", null),
     ],
     { reservations: [] },
     now,
   );
-  assert.deepEqual(res, []);
+  assert.deepEqual(res.map((r) => r.label), ["A2", "A1"]);
 });
 
-test("selectTopLongestSeatedTables returns Top 3 longest seated when >= 3 occupied", () => {
+test("selectTopLongestSeatedTables returns empty list when nothing is occupied", () => {
+  const now = new Date("2026-11-27T18:00:00Z").getTime();
+  assert.deepEqual(selectTopLongestSeatedTables([makeTable("A1", null)], { reservations: [] }, now), []);
+});
+
+test("selectTopLongestSeatedTables returns Top 5 longest seated", () => {
   const now = new Date("2026-11-27T18:00:00Z").getTime();
   const res = selectTopLongestSeatedTables(
     [
-      makeTable("A1", "2026-11-27T17:10:00Z"), // 50m
+      makeTable("A1", "2026-11-27T17:10:00Z"), // 50m (4th)
       makeTable("A2", "2026-11-27T16:15:00Z"), // 105m (longest)
       makeTable("B1", "2026-11-27T17:45:00Z"), // 15m
+      makeTable("B2", "2026-11-27T17:20:00Z"), // 40m (5th)
       makeTable("C1", "2026-11-27T16:40:00Z"), // 80m (2nd)
       makeTable("D1", "2026-11-27T16:55:00Z"), // 65m (3rd)
     ],
@@ -56,7 +62,7 @@ test("selectTopLongestSeatedTables returns Top 3 longest seated when >= 3 occupi
   );
   assert.deepEqual(
     res.map((r) => r.label),
-    ["A2", "C1", "D1"],
+    ["A2", "C1", "D1", "A1", "B2"],
   );
 });
 

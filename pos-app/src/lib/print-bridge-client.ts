@@ -206,17 +206,20 @@ export async function pingPrintBridge(bridgeUrl: string): Promise<{ ok: boolean;
   }
 }
 
-async function sendRawToPrinter(
-  bridgeUrl: string,
+/** Old bridges compare only length + tail bytes and wrongly drop different tickets for this long. */
+const LEGACY_BRIDGE_DUPLICATE_WINDOW_MS = 10_500;
+
+function newPrintJobId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+async function postToBridge(
+  base: string,
   printer: NetworkPrinter,
   data: Uint8Array,
-): Promise<void> {
-  const check = validatePrintBridgeUrl(bridgeUrl);
-  if (!check.ok) {
-    throw new Error(check.message);
-  }
-
-  const base = bridgeUrl.replace(/\/$/, "");
+  jobId: string,
+): Promise<{ duplicate: boolean; jobAware: boolean }> {
   let response: Response;
   try {
     response = await fetch(`${base}/print`, {
@@ -228,6 +231,7 @@ async function sendRawToPrinter(
         port: Number(printer.port) || 9100,
         dataBase64: bytesToBase64(data),
         printerName: printer.name,
+        jobId,
       }),
     });
   } catch (error) {
@@ -247,6 +251,34 @@ async function sendRawToPrinter(
   if (!response.ok) {
     const text = await response.text().catch(() => "");
     throw new Error(text || `Print bridge error ${response.status}`);
+  }
+  const body = (await response.json().catch(() => null)) as { duplicate?: unknown; jobAware?: unknown } | null;
+  return { duplicate: body?.duplicate === true, jobAware: body?.jobAware === true };
+}
+
+async function sendRawToPrinter(
+  bridgeUrl: string,
+  printer: NetworkPrinter,
+  data: Uint8Array,
+): Promise<void> {
+  const check = validatePrintBridgeUrl(bridgeUrl);
+  if (!check.ok) {
+    throw new Error(check.message);
+  }
+
+  const base = bridgeUrl.replace(/\/$/, "");
+  // One id per logical print: the bridge only drops repeats of this exact job.
+  const jobId = newPrintJobId();
+  const first = await postToBridge(base, printer, data, jobId);
+  if (!first.duplicate || first.jobAware) return;
+
+  // Legacy bridge dropped a ticket it mistook for a duplicate (it only compares
+  // length + footer bytes). The app already dedupes real repeats by order item,
+  // so wait out its window and send once more instead of losing the ticket.
+  await new Promise((resolve) => setTimeout(resolve, LEGACY_BRIDGE_DUPLICATE_WINDOW_MS));
+  const retry = await postToBridge(base, printer, data, jobId);
+  if (retry.duplicate) {
+    throw new Error("Print bridge ignored this ticket as a duplicate — update POS-Print-Bridge and reprint.");
   }
 }
 

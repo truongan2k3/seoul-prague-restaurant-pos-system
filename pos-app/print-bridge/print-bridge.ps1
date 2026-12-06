@@ -57,21 +57,33 @@ function Get-LanIps {
   }
 }
 
-# Cache to prevent duplicate prints within 4 seconds
+# Only the SAME print job may be dropped as a duplicate:
+# - clients that send jobId: dedupe strictly by jobId (retry of the same job, 30s)
+# - older clients: SHA-256 of the FULL payload within 4s, so different tickets
+#   (e.g. other tables with the same length/footer) are never confused.
 $RecentPrints = @{}
 
-function Test-And-Claim-Print([string]$hostName, [int]$port, [int]$byteCount, [string]$dataBase64) {
-  $sample = if ($dataBase64.Length -gt 120) { $dataBase64.Substring($dataBase64.Length - 120) } else { $dataBase64 }
-  $key = "${hostName}:${port}:${byteCount}:${sample}"
+function Get-PrintDedupeKey([string]$hostName, [int]$port, [byte[]]$data, [string]$jobId) {
+  if (-not [string]::IsNullOrWhiteSpace($jobId)) {
+    return "${hostName}:${port}:job:$jobId"
+  }
+  $sha = [System.Security.Cryptography.SHA256]::Create()
+  try { $hash = [BitConverter]::ToString($sha.ComputeHash($data)).Replace("-", "") }
+  finally { $sha.Dispose() }
+  return "${hostName}:${port}:sha:$hash"
+}
+
+function Test-And-Claim-Print([string]$key, [bool]$hasJobId) {
   $now = [DateTime]::UtcNow
 
   # Clean expired entries (> 30s)
   $expiredKeys = @($RecentPrints.Keys | Where-Object { ($now - $RecentPrints[$_]).TotalSeconds -gt 30 })
   foreach ($k in $expiredKeys) { $RecentPrints.Remove($k) }
 
+  $window = if ($hasJobId) { 30 } else { 4 }
   if ($RecentPrints.ContainsKey($key)) {
     $elapsed = ($now - $RecentPrints[$key]).TotalSeconds
-    if ($elapsed -lt 10) {
+    if ($elapsed -lt $window) {
       return $false # Duplicate!
     }
   }
@@ -196,14 +208,17 @@ try {
         $data = [Convert]::FromBase64String($dataBase64)
         $printerName = if ($payload.printerName) { [string]$payload.printerName } else { "${hostName}:${printerPort}" }
 
-        # Prevent duplicate prints of the exact same data to the same printer within 4 seconds
-        if (-not (Test-And-Claim-Print $hostName $printerPort $data.Length $dataBase64)) {
+        $jobId = if ($payload.jobId) { ([string]$payload.jobId).Trim() } else { "" }
+        if ($jobId.Length -gt 128) { $jobId = $jobId.Substring(0, 128) }
+        $dedupeKey = Get-PrintDedupeKey $hostName $printerPort $data $jobId
+        if (-not (Test-And-Claim-Print $dedupeKey (-not [string]::IsNullOrWhiteSpace($jobId)))) {
           Write-Host ("[print-bridge] duplicate print ignored ({0} bytes → {1})" -f $data.Length, $printerName)
           Send-Json $res 200 @{
             ok        = $true
             bytes     = $data.Length
             printer   = $printerName
             duplicate = $true
+            jobAware  = $true
           }
           continue
         }
@@ -214,9 +229,12 @@ try {
             ok      = $true
             bytes   = $data.Length
             printer = $printerName
+            jobAware = $true
           }
         }
         catch {
+          # Failed sends must stay retryable.
+          $RecentPrints.Remove($dedupeKey)
           Write-Host "[print-bridge] print failed:" $_.Exception.Message
           Send-Json $res 500 @{ ok = $false; error = $_.Exception.Message }
         }

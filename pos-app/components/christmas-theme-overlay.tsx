@@ -495,13 +495,14 @@ export function ChristmasThemeOverlay() {
       {/* Bottom Corner Trees, Snowman & Peeking Reindeer (offset cleanly from Chat/FABs!) */}
       {isGuestOrClient && (
         <>
-          <div className="absolute bottom-0 left-0 flex items-end gap-0 sm:left-2">
+          <div data-xmas-bottom className="absolute bottom-0 left-0 flex items-end gap-0 sm:left-2">
             <CornerChristmasTree className="h-28 w-24 drop-shadow-[0_6px_20px_rgba(0,0,0,0.6)] sm:h-36 sm:w-32" />
             <CornerSnowmanBuddy className="-ml-6 hidden h-20 w-20 drop-shadow-[0_4px_14px_rgba(0,0,0,0.5)] md:block" />
           </div>
 
           {/* Tucked left of Chat With Us on guest website, or flush bottom-right on Client screen */}
           <div
+            data-xmas-bottom
             className={`absolute bottom-0 ${
               isGuest ? "right-2 hidden lg:right-44 sm:block" : "right-2 hidden sm:block"
             }`}
@@ -510,7 +511,7 @@ export function ChristmasThemeOverlay() {
           </div>
 
           {/* Periodic Holiday Gift Express cruising gently along bottom snow rim */}
-          <div className="xmas-bottom-express absolute bottom-0 left-0 hidden sm:block">
+          <div data-xmas-bottom className="xmas-bottom-express absolute bottom-0 left-0 hidden sm:block">
             <BottomHolidayExpress className="h-10 w-44 opacity-80 drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)]" />
           </div>
         </>

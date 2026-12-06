@@ -171,6 +171,12 @@ function CheckoutView({
   const liveCheckout = useRef(checkout);
   useLayoutEffect(() => { liveCheckout.current = checkout; });
   useEffect(() => {
+    // Lets the festive overlay hide bottom-corner art that would cover the totals.
+    const root = document.documentElement;
+    root.dataset.cfdCheckout = "1";
+    return () => { delete root.dataset.cfdCheckout; };
+  }, []);
+  useEffect(() => {
     const release = retainCfdTipChannel();
     return () => { currentRequest.current = null; release(); };
   }, []);

@@ -56,6 +56,14 @@ import { filterButtonClass } from "@/lib/theme-classes";
 
 type CheckoutPanelView = "main" | "split";
 type AdjustmentMode = "tip" | "discount" | null;
+type SplitTipCarry = {
+  /** Whole-bill tip in CZK. */
+  amount: number;
+  /** Bill after discount the tip was taken from. */
+  base: number;
+  /** Set when the tip was chosen as a percentage. */
+  percent: number | null;
+};
 type SplitPhase = "pick-items" | "checkout";
 
 export type AppliedCheckoutVoucher = { code: string; denominationCzk: number };
@@ -262,6 +270,12 @@ export function CheckoutPanel({
     count: 2,
   });
   const [equalPaymentsMade, setEqualPaymentsMade] = useState(0);
+  /**
+   * Tip agreed on the full bill before staff pressed Split Bill (guest % on the
+   * client screen, a staff tip, or change kept from Amount Given). Re-applied to
+   * every split payment so the tip is not lost when the bill is divided.
+   */
+  const [splitTipCarry, setSplitTipCarry] = useState<SplitTipCarry | null>(null);
   const linesRef = useRef(lines);
   linesRef.current = lines;
 
@@ -290,6 +304,33 @@ export function CheckoutPanel({
     setAdjustmentMode(null);
   }, []);
 
+  const applySplitTipCarry = useCallback((carry: SplitTipCarry | null, mode: "equal" | "items") => {
+    if (!carry) return;
+    setTipSelectionVersion((version) => version + 1);
+    setGuestTip(null);
+    setCashGiven("");
+    setRoundUpTotal("");
+    if (mode === "equal") {
+      // Whole-bill tip, divided equally between guests.
+      setEqualAdjustScope("bill");
+      if (carry.percent !== null) {
+        setTipMode("preset");
+        setTipPreset(carry.percent);
+        setCustomTip(0);
+      } else {
+        setTipMode("custom");
+        setTipPreset(null);
+        setCustomTip(carry.amount);
+      }
+      return;
+    }
+    // Pay by item: each share tips the same rate as the whole bill.
+    const percent = carry.percent ?? (carry.base > 0 ? (carry.amount / carry.base) * 100 : 0);
+    setTipMode(percent > 0 ? "preset" : "custom");
+    setTipPreset(percent > 0 ? percent : null);
+    setCustomTip(0);
+  }, []);
+
   const resetCheckoutForm = useCallback(() => {
     setReferralPaymentKey(newCfdTipId());
     setSuccessfulReferralPayments(0);
@@ -301,6 +342,7 @@ export function CheckoutPanel({
     setCashGiven("");
     setLocalError(null);
     setEqualAdjustScope("person");
+    setSplitTipCarry(null);
 
     const storedEqual = loadEqualSplitSession(tableId);
     const resumeEqual =
@@ -407,6 +449,7 @@ export function CheckoutPanel({
   const handleSplitModeChange = (mode: "equal" | "items") => {
     if (equalPaymentsMade > 0) return;
     setSplitMode(mode);
+    applySplitTipCarry(splitTipCarry, mode);
     if (mode === "equal") {
       clearItemSplitSession(tableId);
       setSelectedLineIds(lines.map((line) => line.lineId));
@@ -423,6 +466,24 @@ export function CheckoutPanel({
     // Don't abandon an in-progress equal split back to full-bill pay.
     if (equalPaymentsMade > 0 && splitMode === "equal") return;
     clearItemSplitSession(tableId);
+    if (splitTipCarry) {
+      // Back to one payment: restore the whole-bill tip.
+      setTipSelectionVersion((version) => version + 1);
+      setGuestTip(null);
+      setCashGiven("");
+      setRoundUpTotal("");
+      setEqualAdjustScope("person");
+      if (splitTipCarry.percent !== null) {
+        setTipMode("preset");
+        setTipPreset(splitTipCarry.percent);
+        setCustomTip(0);
+      } else {
+        setTipMode("custom");
+        setTipPreset(null);
+        setCustomTip(splitTipCarry.amount);
+      }
+      setSplitTipCarry(null);
+    }
     setPanelView("main");
     setSplitMode("total");
     setSplitPhase("checkout");
@@ -1008,6 +1069,7 @@ export function CheckoutPanel({
       } else {
         persistItemSplitSession(tableId);
         resetPaymentAdjustments();
+        applySplitTipCarry(splitTipCarry, "items");
         setSelectedLineIds([]);
       }
     } else if (payload.closeTable) {
@@ -1052,6 +1114,22 @@ export function CheckoutPanel({
         exitSplitToMain();
         return;
       }
+      // Remember the whole-bill tip (guest %, staff tip or change kept from
+      // Amount Given, e.g. bill 2000 + given 2300 → tip 300) before dividing.
+      const carry: SplitTipCarry | null =
+        splitMode === "total" && totalTipWithKeep > 0
+          ? {
+              amount: totalTipWithKeep,
+              base: tipPercentBase,
+              percent: customerSelection
+                ? customerSelection.percent
+                : tipMode === "preset" && tipPreset !== null && !usingRoundUp && keepAsTipAmount === 0
+                  ? tipPreset
+                  : null,
+            }
+          : null;
+      setSplitTipCarry(carry);
+      applySplitTipCarry(carry, "items");
       setSplitMode("items");
       setSelectedLineIds([]);
       setSplitPhase("pick-items");
@@ -1203,7 +1281,22 @@ export function CheckoutPanel({
             key={scope}
             type="button"
             disabled={equalPaymentsMade > 0}
-            onClick={() => setEqualAdjustScope(scope)}
+            onClick={() => {
+              setEqualAdjustScope(scope);
+              if (!splitTipCarry) return;
+              if (scope === "bill") {
+                applySplitTipCarry(splitTipCarry, "equal");
+                return;
+              }
+              // Per guest: same tip rate on each share, so the total tip stays the same.
+              const percent = splitTipCarry.percent ??
+                (splitTipCarry.base > 0 ? (splitTipCarry.amount / splitTipCarry.base) * 100 : 0);
+              setTipSelectionVersion((version) => version + 1);
+              setGuestTip(null);
+              setTipMode(percent > 0 ? "preset" : "custom");
+              setTipPreset(percent > 0 ? percent : null);
+              setCustomTip(0);
+            }}
             className={`min-h-[44px] rounded-xl px-3 py-2 text-left text-sm font-semibold disabled:opacity-60 ${filterButtonClass(equalAdjustScope === scope)}`}
           >
             {label}
@@ -1211,6 +1304,11 @@ export function CheckoutPanel({
         ))}
       </div>
       <p className="text-xs text-gray-500 dark:text-gray-400">{translate("equalAdjustScopeHint")}</p>
+      {splitTipCarry && (
+        <p className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900 dark:border-[#C9A88B]/50 dark:bg-[#C9A88B]/15 dark:text-[#F4DFC8]">
+          💡 {translate("splitTipCarried").replace("{amount}", displayPrice(splitTipCarry.amount))}
+        </p>
+      )}
     </div>
   );
 
@@ -1284,8 +1382,11 @@ export function CheckoutPanel({
             </li>
           ))}
         </ul>
+      </div>
 
-        <div className="mt-4 space-y-2 border-t border-gray-300 pt-4 dark:border-gray-600">
+      {/* Totals stay pinned below the scrollable item list so Grand Total is always visible. */}
+      <div className="shrink-0 border-t-2 border-gray-300 bg-white px-5 pb-4 pt-3 shadow-[0_-6px_12px_-8px_rgba(0,0,0,0.35)] dark:border-gray-600 dark:bg-gray-950/60 sm:px-6">
+        <div className="space-y-2">
           <div className="flex items-start justify-between gap-3">
             <span className="text-base font-semibold text-gray-700 dark:text-gray-300">
               {translate("subtotal")}
@@ -1321,16 +1422,16 @@ export function CheckoutPanel({
               <span className="tabular-nums">{displayCzkOnly(totalTipWithKeep)}</span>
             </div>
           )}
-          <div className="flex items-start justify-between gap-3 border-t border-gray-300 pt-3 dark:border-gray-600">
-            <span className="text-lg font-bold text-gray-900 dark:text-gray-100">
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-blue-300 bg-blue-50 px-4 py-3 dark:border-blue-400/40 dark:bg-blue-500/15">
+            <span className="text-xl font-extrabold uppercase tracking-wide text-gray-900 dark:text-white sm:text-2xl">
               {translate("grandTotal")}
             </span>
             <div className="text-right">
-              <p className="text-lg font-bold tabular-nums text-gray-900 dark:text-gray-100">
+              <p className="text-3xl font-extrabold tabular-nums leading-tight text-gray-900 dark:text-white sm:text-4xl">
                 {displayCzkOnly(totalsBlock.grandTotal + keepAsTipAmount)}
               </p>
               {eurSecondary(totalsBlock.grandTotal + keepAsTipAmount) && (
-                <p className="text-sm tabular-nums text-gray-500 dark:text-gray-400">
+                <p className="text-base font-semibold tabular-nums text-gray-600 dark:text-gray-300">
                   {eurSecondary(totalsBlock.grandTotal + keepAsTipAmount)}
                 </p>
               )}

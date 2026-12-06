@@ -10,6 +10,7 @@
 import http from "node:http";
 import net from "node:net";
 import os from "node:os";
+import { createHash } from "node:crypto";
 
 const PORT = Number(process.env.PRINT_BRIDGE_PORT || 39100);
 /** Listen on all interfaces so phones/tablets on the same Wi‑Fi can reach this PC. */
@@ -132,20 +133,30 @@ async function scanLanPrinters(port = 9100) {
 }
 
 const recentPrints = new Map();
+const DUPLICATE_WINDOW_MS = 4000;
 
-function isDuplicatePrint(host, port, byteCount, dataBase64) {
-  const sample = dataBase64.length > 120 ? dataBase64.slice(-120) : dataBase64;
-  const key = `${host}:${port}:${byteCount}:${sample}`;
+/**
+ * Only the *same* print job may be dropped as a duplicate.
+ * - Clients that send `jobId`: dedupe strictly by jobId (a retry of the same job).
+ * - Older clients: dedupe by a hash of the FULL payload, so two different tickets
+ *   (e.g. different tables with the same length/footer) are never confused.
+ */
+function printDedupeKey(host, port, data, jobId) {
+  const identity = jobId
+    ? `job:${jobId}`
+    : `sha:${createHash("sha256").update(data).digest("hex")}`;
+  return `${host}:${port}:${identity}`;
+}
+
+function isDuplicatePrint(key, jobId) {
   const now = Date.now();
 
   for (const [k, ts] of recentPrints.entries()) {
     if (now - ts > 30000) recentPrints.delete(k);
   }
 
-  if (recentPrints.has(key)) {
-    const elapsed = now - recentPrints.get(key);
-    if (elapsed < 10000) return true;
-  }
+  const window = jobId ? 30000 : DUPLICATE_WINDOW_MS;
+  if (recentPrints.has(key) && now - recentPrints.get(key) < window) return true;
   recentPrints.set(key, now);
   return false;
 }
@@ -238,18 +249,27 @@ const server = http.createServer(async (req, res) => {
       const data = Buffer.from(dataBase64, "base64");
       const printerName = payload.printerName || `${host}:${port}`;
 
-      if (isDuplicatePrint(host, port, data.length, dataBase64)) {
+      const jobId = typeof payload.jobId === "string" ? payload.jobId.trim().slice(0, 128) : "";
+      const dedupeKey = printDedupeKey(host, port, data, jobId);
+      if (isDuplicatePrint(dedupeKey, jobId)) {
         console.log(`[print-bridge] duplicate print ignored (${data.length} bytes → ${printerName})`);
         sendJson(res, 200, {
           ok: true,
           bytes: data.length,
           printer: printerName,
           duplicate: true,
+          jobAware: true,
         });
         return;
       }
 
-      await tcpSend(host, port, data);
+      try {
+        await tcpSend(host, port, data);
+      } catch (error) {
+        // Failed sends must stay retryable.
+        recentPrints.delete(dedupeKey);
+        throw error;
+      }
       console.log(
         `[print-bridge] sent ${data.length} bytes → ${printerName}`,
       );
@@ -257,6 +277,7 @@ const server = http.createServer(async (req, res) => {
         ok: true,
         bytes: data.length,
         printer: printerName,
+        jobAware: true,
       });
     } catch (error) {
       console.error("[print-bridge] print failed:", error);

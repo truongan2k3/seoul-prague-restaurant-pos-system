@@ -899,6 +899,7 @@
   "equalAdjustScopePerson": "Tip/giảm giá theo người",
   "equalAdjustScopeBill": "Tip/giảm giá cả hóa đơn rồi chia",
   "equalAdjustScopeHint": "Chọn áp dụng tip và giảm giá cho từng khách hay cho cả hóa đơn trước khi chia.",
+  "splitTipCarried": "Đã giữ tip {amount} của cả hóa đơn và chia đều vào các lần thanh toán.",
   "splitPaymentProgress": "Thanh toán {current} / {total}",
   "splitShare": "1 phần",
   "paymentSummary": "Tổng kết thanh toán",

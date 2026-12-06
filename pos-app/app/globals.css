@@ -1204,3 +1204,8 @@ input[type="search"] {
   .xmas-peek-bob,
   .xmas-star-glow { animation: none; }
 }
+
+/* Client display checkout: keep the bottom corners clear so totals (CZK/EUR) are never covered. */
+html[data-cfd-checkout] [data-xmas-bottom] {
+  display: none !important;
+}

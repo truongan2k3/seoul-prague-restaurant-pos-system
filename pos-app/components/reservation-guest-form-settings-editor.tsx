@@ -219,6 +219,7 @@ export function ReservationGuestFormSettingsEditor({
               { key: "successBody" as const, labelKey: "settingsResSuccessBody" as const },
               { key: "successEmailSent" as const, labelKey: "settingsResSuccessEmailSent" as const },
               { key: "successManageLink" as const, labelKey: "settingsResSuccessManageLink" as const },
+              { key: "holdPolicy" as const, labelKey: "settingsResHoldPolicy" as const },
               { key: "gdprConsent" as const, labelKey: "settingsResGdprConsent" as const },
             ] as const
           ).map((row) => (
@@ -232,7 +233,7 @@ export function ReservationGuestFormSettingsEditor({
                     <span className="text-gray-500 dark:text-gray-400">
                       {GUEST_LANG_LABELS[lang]}
                     </span>
-                    {row.key === "successBody" || row.key === "gdprConsent" ? (
+                    {row.key === "successBody" || row.key === "gdprConsent" || row.key === "holdPolicy" ? (
                       <textarea
                         rows={3}
                         value={guestTexts[row.key][lang]}

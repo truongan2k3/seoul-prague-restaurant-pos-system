@@ -28,8 +28,27 @@ export function saleHasCancelActivity(sale: Pick<SaleRecord, "activityLog">): bo
   return (sale.activityLog ?? []).some((entry) => isCancelActivityAction(entry.action));
 }
 
-export function saleHasHistoryAlert(sale: Pick<SaleRecord, "activityLog">): boolean {
-  return (sale.activityLog ?? []).some((entry) => isHistoryAlertAction(entry.action));
+export type SalePriceOverride = { name: string; quantity: number; originalPrice: number; price: number };
+
+/** Items sold below/above their original unit price (line discount, free item, manual price). */
+export function salePriceOverrides(sale: Partial<Pick<SaleRecord, "items">>): SalePriceOverride[] {
+  const rows: SalePriceOverride[] = [];
+  for (const item of sale.items ?? []) {
+    if (item.isPrintedNote || item.modifiers?.kitchenMessage || item.quantity <= 0) continue;
+    const original = Number(item.modifiers?.originalUnitPrice ?? item.originalPrice);
+    const price = Number(item.price);
+    if (!Number.isFinite(original) || !Number.isFinite(price) || Math.abs(original - price) < 0.005) continue;
+    rows.push({ name: item.name, quantity: item.quantity, originalPrice: original, price });
+  }
+  return rows;
+}
+
+export function saleHasPriceOverride(sale: Partial<Pick<SaleRecord, "items">>): boolean {
+  return salePriceOverrides(sale).length > 0;
+}
+
+export function saleHasHistoryAlert(sale: Pick<SaleRecord, "activityLog"> & Partial<Pick<SaleRecord, "items">>): boolean {
+  return (sale.activityLog ?? []).some((entry) => isHistoryAlertAction(entry.action)) || saleHasPriceOverride(sale);
 }
 
 export function formatCancelActivityLine(entry: OrderLogEntry): string {

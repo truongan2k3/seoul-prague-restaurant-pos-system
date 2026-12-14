@@ -183,7 +183,9 @@ export function ReservationManageView({ website }: { website?: WebsiteContent })
       setMessage(
         payload.emailSent
           ? "Reservation updated. We sent you an email with the new details."
-          : "Reservation updated.",
+          : payload.reservation.status === "pending"
+            ? "Change request sent. Our staff will review it, and you will receive an email once it is confirmed."
+            : "Reservation updated.",
       );
     } catch {
       setError("Could not update reservation.");

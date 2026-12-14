@@ -64,7 +64,7 @@ export function TableAvailabilityDashboard({ tables, reservations, language, sta
           if (!controller.signal.aborted) setError(true);
         }
       })();
-    }, 450);
+    }, 1500); // coalesce bursts of floor/reservation updates into one server call
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [enabled, tableVersion, reservationVersion, settings.reservationDurationMinutes, settings.reservationBufferMinutes,
     realtimeConnected, connectionStatus, revision, refreshKey]);

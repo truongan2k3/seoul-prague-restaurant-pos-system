@@ -444,6 +444,7 @@ export function ReservationBookingView({
   const successManageLinkText = pickLocalizedText(guestTexts.successManageLink, lang);
   const emailHint = pickLocalizedText(guestTexts.emailHint, lang);
   const gdprText = pickLocalizedText(guestTexts.gdprConsent, lang);
+  const holdPolicyText = pickLocalizedText(guestTexts.holdPolicy, lang);
 
   const restaurantName = website?.settings.restaurantName?.trim() || venue.restaurantName;
   const displayAddress = website?.settings.address?.trim() || venue.address;
@@ -730,6 +731,12 @@ export function ReservationBookingView({
         </label>
 
         {staff?.fields}
+        {!isStaff && holdPolicyText ? (
+          <p className="flex items-start gap-3 rounded-none border border-[#C9A88B]/35 bg-[#C9A88B]/10 px-3 py-3 text-sm leading-relaxed text-[#E8D5C4]">
+            <span aria-hidden className="mt-0.5">⏱</span>
+            <span>{holdPolicyText}</span>
+          </p>
+        ) : null}
         {!isStaff&&<label
           className={`flex cursor-pointer items-start gap-3 rounded-none border px-3 py-3 text-sm ${
             gdprError ? "border-red-500/60 bg-red-950/20 text-red-200" : "border-white/10 text-white/70"

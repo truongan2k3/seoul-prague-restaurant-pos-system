@@ -18,6 +18,7 @@ import {
   historyActivityLogLabelKey,
   isHistoryAlertAction,
   saleHasHistoryAlert,
+  salePriceOverrides,
 } from "@/lib/order-activity";
 import { generateOrderNumber } from "@/lib/receipt-calculations";
 import { paymentFilterClass } from "@/lib/theme-classes";
@@ -302,6 +303,19 @@ export function OrderHistoryModal({
                       {formatHistoryDateTime(entry.createdAt, language)}
                       {" · "}
                       {translate(historyActivityLogLabelKey(entry.action))}
+                    </p>
+                  </li>
+                ))}
+                {salePriceOverrides(sale).map((row, index) => (
+                  <li
+                    key={`price-${index}`}
+                    className="rounded-lg bg-white/70 px-3 py-2 text-sm text-amber-950 dark:bg-amber-950/40 dark:text-amber-100"
+                  >
+                    <p className="font-medium">
+                      {row.quantity > 1 ? `${row.quantity}× ` : ""}{row.name}: <span className="line-through opacity-70">{formatCzk(row.originalPrice)}</span> → {formatCzk(row.price)}
+                    </p>
+                    <p className="mt-0.5 text-xs text-amber-800/80 dark:text-amber-200/80">
+                      {translate("historyPriceChanged")}
                     </p>
                   </li>
                 ))}

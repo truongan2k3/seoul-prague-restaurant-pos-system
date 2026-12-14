@@ -9,7 +9,8 @@ export function useReservationAvailabilityRefresh(enabled: boolean): number {
   useEffect(() => {
     if (!enabled) return;
     const refresh = () => { if (!document.hidden) setRevision(value => value + 1); };
-    const timer = window.setInterval(refresh, 30000);
+    // Focus/visibility already refresh on return; the idle poll can be slow.
+    const timer = window.setInterval(refresh, 60000);
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("focus", refresh);
     window.addEventListener("online", refresh);

@@ -41,7 +41,7 @@ test('visible guest forms refresh after release, with hidden-tab suppression and
     useState: () => [0, update => { revision = update(revision); }],
     useEffect: fn => effects.push(fn),
   } }, { document, window: {
-    setInterval(fn, ms) { assert.equal(ms, 30000); interval = fn; return 1; },
+    setInterval(fn, ms) { assert.equal(ms, 60000); interval = fn; return 1; },
     clearInterval() { cleared = true; },
     addEventListener: (name, fn) => listeners.set(name, fn), removeEventListener: name => listeners.delete(name),
   } });

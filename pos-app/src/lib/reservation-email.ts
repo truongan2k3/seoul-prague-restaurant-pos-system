@@ -1,4 +1,5 @@
 import type { ReservationStatus } from "@/lib/types";
+import { DEFAULT_RESERVATION_GUEST_TEXTS, parseReservationGuestTexts } from "@/lib/reservation-guest-form";
 
 const BRAND_NAME = "Seoul Korean BBQ Prague";
 
@@ -20,6 +21,38 @@ export interface ReservationEmailPayload {
   status?: ReservationStatus;
   /** Customer-safe cancellation message (never raw staff "Other" notes). */
   cancellationGuestMessage?: string;
+  /** Optional message staff wrote for the guest when updating / cancelling. */
+  staffNote?: string;
+  /** Table hold policy; loaded from settings when omitted. */
+  holdPolicy?: string;
+}
+
+const HOLD_POLICY_KINDS: ReservationEmailKind[] = ["received", "confirmed", "updated"];
+const EMAIL_HOLD_POLICY =
+  "Your table will be held for a maximum of 10 minutes. If your plans change, please let the restaurant know through any of our contact channels, or update your reservation using the Manage Reservation button below.";
+
+/** The form text says "the link in the email we send you" — inside the email, point at the button. */
+function holdPolicyForEmail(text: string): string | undefined {
+  const trimmed = text.trim();
+  if (!trimmed) return undefined;
+  return trimmed === DEFAULT_RESERVATION_GUEST_TEXTS.holdPolicy.en ? EMAIL_HOLD_POLICY : trimmed;
+}
+
+/** English hold-policy text from Settings → reservation guest texts (falls back to the default). */
+async function resolveHoldPolicy(kind: ReservationEmailKind, payload: ReservationEmailPayload): Promise<string | undefined> {
+  if (!HOLD_POLICY_KINDS.includes(kind)) return undefined;
+  if (payload.holdPolicy !== undefined) return holdPolicyForEmail(payload.holdPolicy);
+  try {
+    const { createSupabaseAdmin } = await import("@/src/lib/supabase-admin");
+    const { data } = await createSupabaseAdmin()
+      .from("settings")
+      .select("reservation_guest_texts")
+      .eq("id", 1)
+      .maybeSingle();
+    return holdPolicyForEmail(parseReservationGuestTexts(data?.reservation_guest_texts).holdPolicy.en);
+  } catch {
+    return EMAIL_HOLD_POLICY;
+  }
 }
 
 export function getReservationAppBaseUrl(): string {
@@ -170,6 +203,16 @@ function buildHtml(kind: ReservationEmailKind, payload: ReservationEmailPayload)
       <p style="margin:0 0 8px;font-size:15px;line-height:1.6;color:#44403c">${guestGreeting}</p>
       <p style="margin:0 0 22px;font-size:15px;line-height:1.6;color:#44403c">${escapeHtml(intro)}</p>
 
+      ${
+        payload.staffNote?.trim()
+          ? `<div style="margin:0 0 22px;padding:14px 16px;background:#fffbeb;border:1px solid #fde68a;border-radius:14px">
+              <p style="margin:0 0 6px;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#92400e;font-weight:700">Message from the restaurant</p>
+              <p style="margin:0;font-size:14px;line-height:1.6;color:#44403c;white-space:pre-line">${escapeHtml(payload.staffNote.trim())}</p>
+            </div>`
+          : ""
+      }
+
+
       <div style="padding:18px 20px;background:#faf8f5;border:1px solid #e7e0d6;border-radius:14px">
         <table style="width:100%;border-collapse:collapse;font-size:14px">
           <tr>
@@ -199,6 +242,14 @@ function buildHtml(kind: ReservationEmailKind, payload: ReservationEmailPayload)
         </table>
       </div>
 
+      ${
+        payload.holdPolicy
+          ? `<div style="margin:18px 0 0;padding:14px 16px;background:#faf8f5;border:1px solid #e7e0d6;border-left:4px solid #c9a88b;border-radius:14px">
+              <p style="margin:0;font-size:14px;line-height:1.6;color:#44403c">⏱ ${escapeHtml(payload.holdPolicy)}</p>
+            </div>`
+          : ""
+      }
+
       ${manageBlock}
 
       <div style="margin-top:26px;padding-top:18px;border-top:1px solid #ede7de;text-align:center">
@@ -224,6 +275,8 @@ function buildText(kind: ReservationEmailKind, payload: ReservationEmailPayload)
     `Party Size: ${payload.partySize} ${payload.partySize === 1 ? "guest" : "guests"}`,
   ];
   if (payload.notes) lines.push(`Notes: ${payload.notes}`);
+  if (payload.staffNote?.trim()) lines.push("", `Message from the restaurant: ${payload.staffNote.trim()}`);
+  if (payload.holdPolicy) lines.push("", payload.holdPolicy);
   if (kind !== "cancelled" && kind !== "no_show") {
     lines.push("", `Manage reservation: ${payload.manageUrl}`);
   }
@@ -246,6 +299,7 @@ export async function sendReservationEmail(
 
   const to = payload.guestEmail.trim();
   if (!to) return { sent: false, error: "No guest email" };
+  payload = { ...payload, holdPolicy: await resolveHoldPolicy(kind, payload) };
 
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",

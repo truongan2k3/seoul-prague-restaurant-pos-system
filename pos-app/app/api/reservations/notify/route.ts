@@ -25,6 +25,8 @@ export async function POST(request: Request) {
     type?: ReservationEmailKind;
     /** Optional override — normally loaded from reservation.cancellation_reason. */
     cancellationReason?: string;
+    /** Message staff wrote for the guest (cancel / update). */
+    guestNote?: string;
   };
   try {
     body = await request.json();
@@ -96,6 +98,7 @@ export async function POST(request: Request) {
     notes: data.notes ?? undefined,
     status: data.status,
     cancellationGuestMessage,
+    staffNote: typeof body.guestNote === "string" ? body.guestNote.trim().slice(0, 500) || undefined : undefined,
   });
 
   if (type === "cancelled") {

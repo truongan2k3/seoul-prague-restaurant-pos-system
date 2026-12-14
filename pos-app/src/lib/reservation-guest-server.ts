@@ -839,13 +839,19 @@ export async function updateReservationByManageToken(input: {
   const reservedAt = venueWallTimeToUtc(input.date, input.time);
   const admin = createSupabaseAdmin();
   const nowIso = new Date().toISOString();
+  // A guest change must be re-confirmed by staff before any email goes out.
+  const detailsChanged =
+    capacity.guestCount !== existing.partySize ||
+    reservedAt.getTime() !== new Date(existing.reservedAt).getTime() ||
+    (input.notes?.trim() || null) !== (existing.notes?.trim() || null);
+  const nextStatus = detailsChanged ? "pending" : existing.status === "late" ? "confirmed" : existing.status;
   let { data, error } = await admin
     .from("reservations")
     .update({
       party_size: capacity.guestCount,
       reserved_at: reservedAt.toISOString(),
       notes: input.notes?.trim() || null,
-      status: existing.status === "late" ? "confirmed" : existing.status,
+      status: nextStatus,
       updated_at: nowIso,
       guest_changed_at: nowIso,
     })
@@ -864,7 +870,7 @@ export async function updateReservationByManageToken(input: {
         party_size: capacity.guestCount,
         reserved_at: reservedAt.toISOString(),
         notes: input.notes?.trim() || null,
-        status: existing.status === "late" ? "confirmed" : existing.status,
+        status: nextStatus,
         updated_at: nowIso,
       })
       .eq("id", existing.id)
@@ -955,16 +961,25 @@ export async function cancelReservationByManageToken(
 export async function confirmReservationServer(reservationId: string): Promise<{
   data: GuestReservationPublic | null;
   error: string | null;
+  /** Guest changed an already-confirmed booking: staff re-confirms → "updated" email. */
+  reconfirm?: boolean;
 }> {
   const codes = await ensureReservationCodes(reservationId);
   if (codes.error) return { data: null, error: codes.error.message };
 
   const admin = createSupabaseAdmin();
-  const { data: existing, error: fetchError } = await admin
+  let { data: existing, error: fetchError } = await admin
     .from("reservations")
-    .select("status")
+    .select("status, confirm_email_status")
     .eq("id", reservationId)
-    .single();
+    .single() as { data: { status: string; confirm_email_status?: string | null } | null; error: { message: string } | null };
+  if (fetchError && /confirm_email_status/i.test(fetchError.message)) {
+    ({ data: existing, error: fetchError } = await admin
+      .from("reservations")
+      .select("status")
+      .eq("id", reservationId)
+      .single());
+  }
 
   if (fetchError || !existing) {
     return { data: null, error: fetchError?.message ?? "Reservation not found." };
@@ -992,7 +1007,7 @@ export async function confirmReservationServer(reservationId: string): Promise<{
     return { data: null, error: error?.message ?? "Failed to confirm reservation." };
   }
 
-  return { data: mapPublicRow(data), error: null };
+  return { data: mapPublicRow(data), error: null, reconfirm: existing.confirm_email_status === "sent" };
 }
 
 export async function fetchReservationEmailContext(reservationId: string): Promise<{

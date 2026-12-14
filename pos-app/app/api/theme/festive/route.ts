@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { parseServerScreenConfig } from "@/lib/server-screen";
 import { createSupabaseAdmin } from "@/src/lib/supabase-admin";
 
+/** Cached at the CDN: guest pages ask on every load/focus, the flag rarely changes. */
+const CACHE_HEADERS = { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=600" };
+
 export const dynamic = "force-dynamic";
 
 export async function GET() {
@@ -19,7 +22,7 @@ export async function GET() {
 
     return NextResponse.json(
       { christmasThemeEnabled: Boolean(parsed.christmasThemeEnabled) },
-      { headers: { "Cache-Control": "no-store" } },
+      { headers: CACHE_HEADERS },
     );
   } catch {
     return NextResponse.json(

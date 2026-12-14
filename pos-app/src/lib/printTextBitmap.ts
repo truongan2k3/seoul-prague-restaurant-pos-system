@@ -183,6 +183,41 @@ export interface BitmapTextOptions {
   fontFamily?: string;
   /** Horizontal inset — number applies both sides; legacy receipts use larger right inset. */
   horizontalPad?: BitmapHorizontalPad;
+  /**
+   * Item note on kitchen tickets: indent every line and draw a return-style
+   * arrow (↳) before the first one, so the note visibly belongs to the item above.
+   */
+  noteArrow?: "arrow" | "indent";
+  /** Shared indent for every line of one note (keeps ZH + EN lines aligned). */
+  noteIndentPx?: number;
+}
+
+/** Return/enter arrow drawn with strokes (no font glyph needed on thermal bitmaps). */
+function drawNoteArrow(ctx: CanvasRenderingContext2D, x: number, top: number, fontSizePx: number, indentPx: number) {
+  const stroke = Math.max(3, Math.round(fontSizePx * 0.11));
+  const stemX = x + fontSizePx * 0.3;
+  const stemTop = top + fontSizePx * 0.08;
+  const elbowY = top + fontSizePx * 0.58;
+  const tipX = x + indentPx - fontSizePx * 0.28;
+  const head = Math.max(4, fontSizePx * 0.22);
+  ctx.save();
+  ctx.strokeStyle = "#000000";
+  ctx.fillStyle = "#000000";
+  ctx.lineWidth = stroke;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(stemX, stemTop);
+  ctx.lineTo(stemX, elbowY);
+  ctx.lineTo(tipX - head * 0.6, elbowY);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(tipX, elbowY);
+  ctx.lineTo(tipX - head, elbowY - head * 0.75);
+  ctx.lineTo(tipX - head, elbowY + head * 0.75);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
 }
 
 /** Native 72mm thermal width (~576 dots) — match ESC/POS raster 1:1. */
@@ -218,7 +253,10 @@ export function textToPngDataUrl(text: string, options: BitmapTextOptions): stri
 
   const fontStack = options.fontFamily ?? PRINT_FONT;
   mctx.font = `${fontWeight} ${options.fontSizePx}px ${fontStack}`;
-  const wrapWidth = effectiveMaxWidth(options.maxWidthPx, options.fontSizePx, horizontalPad);
+  const noteArrow = options.noteArrow && align === "left" ? options.noteArrow : null;
+  // Indent sized from the item-name scale so arrow + indented lines stay aligned.
+  const indentPx = noteArrow ? Math.round(options.noteIndentPx ?? options.fontSizePx * 1.5) : 0;
+  const wrapWidth = Math.max(1, effectiveMaxWidth(options.maxWidthPx, options.fontSizePx, horizontalPad) - indentPx);
   const lines =
     options.wrap === false ? [trimmed] : wrapTextLines(mctx, trimmed, wrapWidth);
   const lineHeight = options.fontSizePx + lineGap;
@@ -238,8 +276,9 @@ export function textToPngDataUrl(text: string, options: BitmapTextOptions): stri
   ctx.textAlign = align === "center" ? "center" : align === "right" ? "right" : "left";
 
   const x = bitmapX(align, options.maxWidthPx, horizontalPad);
+  if (noteArrow === "arrow") drawNoteArrow(ctx, x, paddingY, Math.min(options.fontSizePx, indentPx / 1.25), indentPx);
   lines.forEach((line, index) => {
-    ctx.fillText(line, x, paddingY + index * lineHeight);
+    ctx.fillText(line, x + indentPx, paddingY + index * lineHeight);
   });
 
   return canvas.toDataURL("image/png");

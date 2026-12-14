@@ -11,6 +11,7 @@ import {
 } from "@/lib/auto-serve";
 import type { CancelActivityAction } from "@/lib/order-activity";
 import { normalizeOrderItemStatus } from "@/lib/order-status";
+import { derivePaymentStatusFromItems } from "@/lib/table-payment";
 import type { OrderItem, OrderLogEntry, Station } from "@/lib/types";
 import { resolveStaffActorLocal } from "@/lib/staff-actor-client";
 import {
@@ -342,6 +343,31 @@ function isBillableOrderItem(
   return kitchenStatus !== "cancelled" && kitchenStatus !== "archived" && !item.isCancelled;
 }
 
+/**
+ * Paid status is tracked per item (modifiers.paid / billSettled). Flag every
+ * still-billable unit on a table as paid, e.g. after a full checkout while the
+ * kitchen is still cooking, so a later move or added item never re-bills them.
+ */
+async function markOpenRowsPaid(tableId: string): Promise<{ error: Error | null }> {
+  const { data: rows, error } = await supabase
+    .from("order_items")
+    .select("id, status, kitchen_status, is_cancelled, modifiers")
+    .eq("table_id", tableId);
+  if (error) return { error };
+  const now = new Date().toISOString();
+  const open = (rows ?? []).filter((row) => isBillableOrderItem({
+    status: row.status,
+    kitchenStatus: row.kitchen_status ?? undefined,
+    isCancelled: Boolean(row.is_cancelled),
+    modifiers: row.modifiers ?? undefined,
+  }));
+  const results = await Promise.all(open.map((row) => supabase
+    .from("order_items")
+    .update({ modifiers: { ...(row.modifiers ?? {}), paid: true, billSettled: true }, updated_at: now })
+    .eq("id", row.id)));
+  return { error: results.find((result) => result.error)?.error ?? null };
+}
+
 /** Still cooking — cancelled / hide_on_kds must NOT block floor close. Ready = served. */
 function isKitchenStillOpen(
   item: Pick<OrderItem, "kitchenStatus" | "status" | "isCancelled" | "hideOnKds">,
@@ -433,12 +459,15 @@ async function syncTableOrdersFromDb(tableId: string) {
   }
 
   const orders = aggregateOrderItems(billable);
+  const paymentStatus = derivePaymentStatusFromItems(mapped);
 
   await supabase
     .from("tables")
     .update({
       orders,
       status: computeTableFloorStatus(mapped),
+      ...(paymentStatus ? { payment_status: paymentStatus } : {}),
+      ...(paymentStatus === "unpaid" ? { fulfillment_status: "in_progress" } : {}),
     })
     .eq("id", tableId);
 }
@@ -556,12 +585,18 @@ export async function appendOrdersToTable(
 ) {
   const { data: table, error: fetchError } = await supabase
     .from("tables")
-    .select("id, label")
+    .select("id, label, payment_status")
     .eq("id", tableId)
     .single();
 
   if (fetchError) return { data: null, error: fetchError };
   if (!table) return { data: null, error: new Error("Table not found") };
+
+  // Items already paid stay paid; only the new items go on the bill.
+  if (table.payment_status === "paid") {
+    const { error: paidError } = await markOpenRowsPaid(tableId);
+    if (paidError) return { data: null, error: paidError };
+  }
 
   const { error: itemsError } = await insertOrderRows(
     tableId,
@@ -571,12 +606,10 @@ export async function appendOrdersToTable(
   );
   if (itemsError) return { data: null, error: itemsError };
 
+  // Payment status is derived from the items in syncTableOrdersFromDb.
   await supabase
     .from("tables")
-    .update({
-      fulfillment_status: "in_progress",
-      payment_status: "unpaid",
-    })
+    .update({ fulfillment_status: "in_progress" })
     .eq("id", tableId);
 
   await syncTableOrdersFromDb(tableId);
@@ -918,6 +951,8 @@ async function settlePaidTable(tableId: string) {
   });
 
   if (hasOpenKitchen) {
+    // Flag each item as paid so moving the table or adding items keeps them paid.
+    await markOpenRowsPaid(tableId);
     return supabase
       .from("tables")
       .update({
@@ -1150,6 +1185,11 @@ export async function transferTable(fromId: string, toId: string) {
   if (fetchError) return { error: fetchError };
   if (!fromTable) return { error: new Error("Source table not found") };
 
+  if (fromTable.payment_status === "paid") {
+    const { error: paidError } = await markOpenRowsPaid(fromId);
+    if (paidError) return { error: paidError };
+  }
+
   const guestMove = await reassignCheckedInGuestData(fromId, toId);
   if (guestMove?.error) return { error: guestMove.error };
   await supabase.from("order_items").update({ table_id: toId }).eq("table_id", fromId);
@@ -1160,15 +1200,22 @@ export async function transferTable(fromId: string, toId: string) {
       status: fromTable.status,
       occupied_at: fromTable.occupied_at,
       orders: fromTable.orders,
+      // Paid / kitchen progress moves with the party.
+      payment_status: fromTable.payment_status ?? "unpaid",
+      fulfillment_status: fromTable.fulfillment_status ?? "in_progress",
     })
     .eq("id", toId);
 
   if (updateError) return { error: updateError };
 
-  return clearTable(fromId);
+  const cleared = await clearTable(fromId);
+  await syncTableOrdersFromDb(toId);
+  return cleared;
 }
 
 export async function mergeTables(sourceIds: string[], targetId: string) {
+  const { data: mergeTarget } = await supabase.from("tables").select("payment_status").eq("id", targetId).single();
+  if (mergeTarget?.payment_status === "paid") await markOpenRowsPaid(targetId);
   for (const sourceId of sourceIds) {
     if (sourceId === targetId) continue;
     const { data: source } = await supabase.from("tables").select("*").eq("id", sourceId).single();
@@ -1184,6 +1231,7 @@ export async function mergeTables(sourceIds: string[], targetId: string) {
     if (guestMove?.error) return { error: guestMove.error };
 
     if (!hasOrders && !sourceOccupied) continue;
+    if (source.payment_status === "paid") await markOpenRowsPaid(sourceId);
 
     if (hasOrders || sourceOccupied) {
       const { data: target } = await supabase.from("tables").select("*").eq("id", targetId).single();

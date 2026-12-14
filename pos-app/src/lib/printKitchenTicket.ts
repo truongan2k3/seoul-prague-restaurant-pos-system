@@ -107,6 +107,8 @@ function bmp(
     size: number;
     weight?: KitchenBitmapWeight;
     align?: "left" | "center";
+    noteArrow?: "arrow" | "indent";
+    noteIndentPx?: number;
   },
   sink?: string[],
 ): string {
@@ -116,6 +118,8 @@ function bmp(
     fontWeight: opts.weight ?? 700,
     align: opts.align ?? "left",
     dpr: 2,
+    noteArrow: opts.noteArrow,
+    noteIndentPx: opts.noteIndentPx,
   });
   if (url && sink) sink.push(url);
   return bitmapImgHtml(url, text, opts.width);
@@ -242,6 +246,8 @@ function drawLayoutLine(
       size: number;
       weight?: KitchenBitmapWeight;
       align?: "left" | "center";
+      noteArrow?: "arrow" | "indent";
+    noteIndentPx?: number;
     },
   ) => string,
   text: string,
@@ -251,6 +257,8 @@ function drawLayoutLine(
     baseSize: number;
     weight: KitchenBitmapWeight;
     className?: string;
+    noteArrow?: "arrow" | "indent";
+    noteIndentPx?: number;
   },
 ): string {
   if (!element.show || !text) return "";
@@ -259,6 +267,8 @@ function drawLayoutLine(
     size: layoutPx(opts.baseSize, element),
     weight: opts.weight,
     align: element.align,
+    noteArrow: opts.noteArrow,
+    noteIndentPx: opts.noteIndentPx,
   });
   const style = layoutBlockStyle(element);
   const styleAttr = style ? ` style="${style}"` : "";
@@ -297,6 +307,8 @@ export async function buildKitchenTicketHtml(input: {
       size: number;
       weight?: KitchenBitmapWeight;
       align?: "left" | "center";
+      noteArrow?: "arrow" | "indent";
+    noteIndentPx?: number;
     },
   ) => bmp(text, opts, pngs);
 
@@ -350,6 +362,7 @@ export async function buildKitchenTicketHtml(input: {
       const secondary = display.secondary;
       const noteZh = display.noteZh;
       const noteEn = display.noteEn;
+      const noteIndentPx = Math.round(layoutPx(s.noteSecondary, orderLayout.itemNoteSecondary) * 1.6);
 
       const itemLines = sortLayoutBlocks([
         {
@@ -381,6 +394,8 @@ export async function buildKitchenTicketHtml(input: {
                 baseSize: s.namePrimary,
                 weight: weights.primary,
                 className: "kitchen-note kitchen-note-primary",
+                noteArrow: "arrow",
+                noteIndentPx,
               })
             : "",
         },
@@ -392,6 +407,9 @@ export async function buildKitchenTicketHtml(input: {
                 baseSize: s.noteSecondary,
                 weight: weights.secondary,
                 className: "kitchen-note kitchen-note-secondary",
+                // Arrow once per note: on the translation only when it is the sole note line.
+                noteArrow: noteZh && orderLayout.itemNotePrimary.show ? "indent" : "arrow",
+                noteIndentPx,
               })
             : "",
         },

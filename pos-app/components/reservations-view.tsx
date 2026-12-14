@@ -97,9 +97,12 @@ async function cancelReservationWithEmail(
     cancelledBy?: string;
     cancellationReason: string;
     cancellationNote?: string;
+    /** Message for the guest, shown with the reason in the cancellation email. */
+    guestNote?: string;
   },
 ) {
-  const result = await cancelReservation(reservationId, options);
+  const { guestNote, ...cancelOptions } = options;
+  const result = await cancelReservation(reservationId, cancelOptions);
   if (result.error) return { ...result, emailSent: false as boolean, emailError: null as string | null };
   const notify = await fetch("/api/reservations/notify", {
     method: "POST",
@@ -108,6 +111,7 @@ async function cancelReservationWithEmail(
       id: reservationId,
       type: "cancelled",
       cancellationReason: options.cancellationReason,
+      guestNote: guestNote?.trim() || undefined,
     }),
   })
     .then(async (response) => {
@@ -161,16 +165,19 @@ async function updateReservationWithEmail(
   reservationId: string,
   input: Parameters<typeof updateReservationDetails>[1],
   previous?: ReservationRecord,
+  guestNote?: string,
 ) {
   const result = await updateReservationDetails(reservationId, input);
   if (result.error) return result;
-  if (previous && isStaffNotesOnlyChange(previous, input)) {
+  const message = guestNote?.trim() || undefined;
+  // A message written for the guest is always emailed, even with a notes-only edit.
+  if (!message && previous && isStaffNotesOnlyChange(previous, input)) {
     return result;
   }
   void fetch("/api/reservations/notify", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ id: reservationId, type: "updated" }),
+    body: JSON.stringify({ id: reservationId, type: "updated", guestNote: message }),
   }).catch(() => undefined);
   return result;
 }
@@ -259,6 +266,8 @@ export function ReservationsView({ tables, onRefreshTables }: ReservationsViewPr
   const [cancelTarget, setCancelTarget] = useState<ReservationRecord | null>(null);
   const [cancelReason, setCancelReason] = useState<ReservationCancelReasonId | "">("");
   const [cancelNote, setCancelNote] = useState("");
+  const [cancelGuestNote, setCancelGuestNote] = useState("");
+  const [editGuestNote, setEditGuestNote] = useState("");
   const [checkInActualParty, setCheckInActualParty] = useState(2);
   const seenReservationIdsRef = useRef<Set<string>>(new Set());
   const initialLoadDoneRef = useRef(false);
@@ -532,6 +541,7 @@ export function ReservationsView({ tables, onRefreshTables }: ReservationsViewPr
     setFormNotes(row.notes ?? "");
     setFormTableId(row.tableId ?? "");
     setFormEventType(row.eventType ?? "");
+    setEditGuestNote("");
     setError(null);
   };
 
@@ -553,6 +563,7 @@ export function ReservationsView({ tables, onRefreshTables }: ReservationsViewPr
         eventType: formEventType || null,
       },
       editTarget,
+      editGuestNote,
     );
     setBusyId(null);
     if (updateError) {
@@ -692,6 +703,7 @@ export function ReservationsView({ tables, onRefreshTables }: ReservationsViewPr
         cancelledBy: currentStaffUser?.name || currentStaffUser?.id || "staff",
         cancellationReason: cancelReason,
         cancellationNote: cancelReason === "other" ? cancelNote.trim() : cancelNote.trim() || undefined,
+        guestNote: cancelGuestNote,
       },
     );
     setBusyId(null);
@@ -720,6 +732,7 @@ export function ReservationsView({ tables, onRefreshTables }: ReservationsViewPr
     setCancelTarget(null);
     setCancelReason("");
     setCancelNote("");
+    setCancelGuestNote("");
     void loadReservations();
   };
 
@@ -728,6 +741,7 @@ export function ReservationsView({ tables, onRefreshTables }: ReservationsViewPr
     setCancelTarget(row);
     setCancelReason("");
     setCancelNote("");
+    setCancelGuestNote("");
   };
 
   const handleMarkNoShow = async (row: ReservationRecord) => {
@@ -1397,6 +1411,17 @@ export function ReservationsView({ tables, onRefreshTables }: ReservationsViewPr
               <span className="text-gray-500">{translate("resNotes")}</span>
               <textarea value={formNotes} onChange={(e) => setFormNotes(e.target.value)} className="pos-input mt-1 min-h-[72px]" />
             </label>
+            <label className="block text-sm">
+              <span className="text-gray-500">{translate("resGuestNoteLabel")}</span>
+              <textarea
+                value={editGuestNote}
+                maxLength={500}
+                onChange={(event) => setEditGuestNote(event.target.value)}
+                placeholder={translate("resGuestNotePlaceholder")}
+                className="pos-input mt-1 min-h-[72px]"
+              />
+              <span className="mt-1 block text-xs text-gray-500 dark:text-gray-400">{translate("resGuestNoteHint")}</span>
+            </label>
             <button
               type="button"
               disabled={busyId === editTarget.id || !formGuestName.trim() || !formDateTime}
@@ -1558,6 +1583,17 @@ export function ReservationsView({ tables, onRefreshTables }: ReservationsViewPr
               onChange={(event) => setCancelNote(event.target.value)}
               className="pos-input mt-1 min-h-[72px]"
             />
+          </label>
+          <label className="block text-sm">
+            <span className="text-gray-500">{translate("resGuestNoteLabel")}</span>
+            <textarea
+              value={cancelGuestNote}
+              maxLength={500}
+              onChange={(event) => setCancelGuestNote(event.target.value)}
+              placeholder={translate("resGuestNotePlaceholder")}
+              className="pos-input mt-1 min-h-[72px]"
+            />
+            <span className="mt-1 block text-xs text-gray-500 dark:text-gray-400">{translate("resGuestNoteHint")}</span>
           </label>
           <button
             type="button"

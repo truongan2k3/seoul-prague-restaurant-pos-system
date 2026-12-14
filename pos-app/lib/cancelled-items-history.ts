@@ -20,7 +20,17 @@ export type CancelledItemRecord = {
   source: "open" | "paid" | "voided";
   saleId?: string;
   action: string;
+  /**
+   * Same removal across copies: every split payment snapshots the whole visit's
+   * activity log, so one removal can appear in several sales and the open log.
+   */
+  dedupeKey: string;
 };
+
+function cancelDedupeKey(input: { logId?: string; tableLabel: string; itemName: string; action: string; createdAt: Date }): string {
+  if (input.logId) return `log:${input.logId}`;
+  return `fallback:${input.tableLabel}|${input.itemName}|${input.action}|${input.createdAt.getTime()}`;
+}
 
 function quantityFromMeta(meta?: Record<string, unknown>): number {
   const qty = Number(meta?.quantity ?? 1);
@@ -47,12 +57,14 @@ export function cancelledItemFromSaleEntry(
   entry: OrderLogEntry,
 ): CancelledItemRecord | null {
   if (!isCancelActivityAction(entry.action)) return null;
+  const cancelledAt = entry.createdAt instanceof Date ? entry.createdAt : new Date(entry.createdAt);
   return {
+    dedupeKey: cancelDedupeKey({ logId: entry.id, tableLabel: sale.tableLabel, itemName: entry.itemName?.trim() || "Item", action: entry.action, createdAt: cancelledAt }),
     id: `sale:${sale.id}:${entry.id}`,
     itemName: entry.itemName?.trim() || "Item",
     quantity: quantityFromMeta(entry.meta),
     staffName: entry.staffName?.trim() || "—",
-    cancelledAt: entry.createdAt instanceof Date ? entry.createdAt : new Date(entry.createdAt),
+    cancelledAt,
     tableLabel: sale.tableLabel,
     reason: reasonFromMeta(entry.meta),
     source: isCancelOnlyAuditSale(sale) ? "voided" : "paid",
@@ -63,10 +75,13 @@ export function cancelledItemFromSaleEntry(
 
 export function collectCancelledItemsFromSales(sales: SaleRecord[]): CancelledItemRecord[] {
   const rows: CancelledItemRecord[] = [];
+  const seen = new Set<string>();
   for (const sale of sales) {
     for (const entry of sale.activityLog ?? []) {
       const row = cancelledItemFromSaleEntry(sale, entry);
-      if (row) rows.push(row);
+      if (!row || seen.has(row.dedupeKey)) continue;
+      seen.add(row.dedupeKey);
+      rows.push(row);
     }
   }
   return rows;
@@ -85,6 +100,7 @@ export type OpenCancelLogRow = {
 export function cancelledItemFromOpenLog(row: OpenCancelLogRow): CancelledItemRecord | null {
   if (!isCancelActivityAction(row.action)) return null;
   return {
+    dedupeKey: cancelDedupeKey({ logId: row.id, tableLabel: row.tableLabel || "—", itemName: row.itemName?.trim() || "Item", action: row.action, createdAt: row.createdAt }),
     id: `open:${row.id}`,
     itemName: row.itemName?.trim() || "Item",
     quantity: quantityFromMeta(row.meta),
@@ -124,5 +140,7 @@ export function mergeCancelledItemSources(
   fromSales: CancelledItemRecord[],
   fromOpen: CancelledItemRecord[],
 ): CancelledItemRecord[] {
-  return [...fromSales, ...fromOpen];
+  // A removal already snapshotted into a sale (e.g. an earlier split payment) wins.
+  const seen = new Set(fromSales.map((row) => row.dedupeKey));
+  return [...fromSales, ...fromOpen.filter((row) => !seen.has(row.dedupeKey))];
 }

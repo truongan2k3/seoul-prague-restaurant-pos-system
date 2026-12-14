@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ItemTransferModal } from "@/components/item-transfer-modal";
 import { ChangeTableModal } from "@/components/change-table-modal";
+import { DeliveryPlatformPicker } from "@/components/delivery-platform-picker";
+import { isDeliveryPlatformTable, labelForDeliveryPlatform, type DeliveryPlatform } from "@/lib/delivery-platform";
 import { NewOrderModal } from "@/components/new-order-modal";
 import { PaymentModal } from "@/components/payment-modal";
 import { PosVoucherAppliedOverlay } from "@/components/pos-voucher-applied-overlay";
@@ -32,7 +34,7 @@ import {
   transferTable,
   updateTableOrders,
 } from "@/src/lib/table-actions";
-import { mapTableRow } from "@/src/lib/supabase-data";
+import { mapTableRow, updateTableMetadata } from "@/src/lib/supabase-data";
 import { fetchReceiptGuest } from "@/src/lib/receipt-guest";
 
 export type AppliedVoucherLine = { code: string; denominationCzk: number };
@@ -211,8 +213,33 @@ export function useTableOrderWorkflow({
     setModal({ type: "new-order", tableId, mode });
   };
 
+  const [platformPickTableId, setPlatformPickTableId] = useState<string | null>(null);
+  const [platformSaving, setPlatformSaving] = useState(false);
+
+  /** Shared Wolt/Bolt table: rename to the chosen platform, then start the order. */
+  const pickDeliveryPlatform = async (platform: DeliveryPlatform) => {
+    const table = tables.find((candidate) => candidate.id === platformPickTableId);
+    if (!table) { setPlatformPickTableId(null); return; }
+    const nextLabel = labelForDeliveryPlatform(table.label, platform);
+    if (nextLabel !== table.label) {
+      setPlatformSaving(true);
+      const { error } = await updateTableMetadata(table.id, { label: nextLabel });
+      setPlatformSaving(false);
+      if (error) { setActionError(error.message); return; }
+      setTables((prev) => prev.map((row) => (row.id === table.id ? { ...row, label: nextLabel } : row)));
+      logAction("delivery platform", `${table.label} → ${nextLabel}`);
+    }
+    setPlatformPickTableId(null);
+    openNewOrder(table.id, "new");
+  };
+
   /** Empty → new order; occupied → split menu + current bill (Send / Checkout). */
   const handleTableClick = (table: RestaurantTable) => {
+    if (table.status === "empty" && isDeliveryPlatformTable(table.label)) {
+      setActionError(null);
+      setPlatformPickTableId(table.id);
+      return;
+    }
     if (table.status === "empty") {
       openNewOrder(table.id, "new");
     } else {
@@ -679,8 +706,17 @@ export function useTableOrderWorkflow({
       "floor",
     );
 
+  const platformPickTable = platformPickTableId ? tables.find((table) => table.id === platformPickTableId) : undefined;
   const modals = (
     <>
+      {platformPickTable && (
+        <DeliveryPlatformPicker
+          tableLabel={platformPickTable.label}
+          busy={platformSaving}
+          onPick={(platform) => void pickDeliveryPlatform(platform)}
+          onClose={() => setPlatformPickTableId(null)}
+        />
+      )}
       {transferTableId && modal?.type === "new-order" && modal.tableId === transferTableId && tables.find(table => table.id === transferTableId) && (
         <ItemTransferModal table={tables.find(table => table.id === transferTableId)!} tables={tables}
           revision={JSON.stringify(orderItems.filter(item => item.tableId === transferTableId).map(item => [item.id,item.quantity,item.price,item.notes,item.modifiers]))}

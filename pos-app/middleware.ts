@@ -107,5 +107,9 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image).*)"],
+  // Skip middleware for API routes, Next assets and static media: every
+  // invocation is billed Fluid CPU on Vercel and none of these need auth.
+  matcher: [
+    "/((?!_next/static|_next/image|_next/data|api/|sounds/|favicon|manifest\\.json|.*\\.(?:png|jpe?g|gif|svg|webp|avif|ico|mp3|wav|ogg|woff2?|ttf|css|js|map)$).*)",
+  ],
 };

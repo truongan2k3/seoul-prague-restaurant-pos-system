@@ -31,7 +31,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Missing reservation id." }, { status: 400 });
   }
 
-  const { data, error } = await confirmReservationServer(id);
+  const { data, error, reconfirm } = await confirmReservationServer(id);
   if (error || !data) {
     return NextResponse.json({ error: error ?? "Confirm failed." }, { status: 400 });
   }
@@ -39,7 +39,8 @@ export async function POST(request: Request) {
   let emailSent = false;
   let emailError: string | null = null;
   if (data.guestEmail) {
-    const emailResult = await sendReservationEmail("confirmed", {
+    // Re-confirming a guest change → guest gets the "Reservation updated" email.
+    const emailResult = await sendReservationEmail(reconfirm ? "updated" : "confirmed", {
       guestName: data.guestName,
       guestEmail: data.guestEmail,
       partySize: data.partySize,

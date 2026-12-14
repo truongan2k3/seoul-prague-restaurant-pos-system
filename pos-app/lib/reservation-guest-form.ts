@@ -27,6 +27,8 @@ export type ReservationGuestTexts = {
   successBody: LocalizedGuestText;
   successEmailSent: LocalizedGuestText;
   successManageLink: LocalizedGuestText;
+  /** Shown above the GDPR consent and in guest emails. */
+  holdPolicy: LocalizedGuestText;
   gdprConsent: LocalizedGuestText;
 };
 
@@ -167,6 +169,13 @@ export const DEFAULT_RESERVATION_GUEST_TEXTS: ReservationGuestTexts = {
     de: "Speichern Sie diesen Link zur Verwaltung Ihrer Buchung:",
     ko: "예약 관리를 위해 이 링크를 저장해 주세요:",
   },
+  holdPolicy: {
+    en: "Your table will be held for a maximum of 10 minutes. If your plans change, please let the restaurant know through any of our contact channels, or update your reservation using the link in the email we send you.",
+    cs: "Stůl vám podržíme maximálně 10 minut. Pokud se vaše plány změní, dejte prosím restauraci vědět přes některý z našich kontaktů, nebo upravte rezervaci pomocí odkazu v e-mailu, který vám zašleme.",
+    vi: "Bàn của bạn sẽ được giữ tối đa 10 phút. Trong trường hợp bạn thay đổi kế hoạch, vui lòng chủ động thông báo cho nhà hàng qua các kênh liên hệ, hoặc cập nhật đặt bàn qua đường link trong email được gửi tới bạn.",
+    de: "Ihr Tisch wird maximal 10 Minuten für Sie freigehalten. Falls sich Ihre Pläne ändern, informieren Sie das Restaurant bitte über einen unserer Kontaktkanäle oder ändern Sie Ihre Reservierung über den Link in der E-Mail, die wir Ihnen senden.",
+    ko: "예약하신 테이블은 최대 10분간 유지됩니다. 일정이 변경되면 연락 채널을 통해 레스토랑에 미리 알려 주시거나, 보내드린 이메일의 링크로 예약을 변경해 주세요.",
+  },
   gdprConsent: {
     en: "By submitting this reservation, I agree that the restaurant may process the personal data I provide to prepare and manage my table booking.",
     cs: "Odesláním rezervace souhlasím se zpracováním poskytnutých osobních údajů za účelem přípravy a správy mé rezervace.",
@@ -231,6 +240,7 @@ export function parseReservationGuestTexts(value: unknown): ReservationGuestText
       successBody: { ...DEFAULT_RESERVATION_GUEST_TEXTS.successBody },
       successEmailSent: { ...DEFAULT_RESERVATION_GUEST_TEXTS.successEmailSent },
       successManageLink: { ...DEFAULT_RESERVATION_GUEST_TEXTS.successManageLink },
+      holdPolicy: { ...DEFAULT_RESERVATION_GUEST_TEXTS.holdPolicy },
       gdprConsent: { ...DEFAULT_RESERVATION_GUEST_TEXTS.gdprConsent },
     };
   }
@@ -247,6 +257,7 @@ export function parseReservationGuestTexts(value: unknown): ReservationGuestText
       row.successManageLink,
       DEFAULT_RESERVATION_GUEST_TEXTS.successManageLink,
     ),
+    holdPolicy: parseLocalizedText(row.holdPolicy, DEFAULT_RESERVATION_GUEST_TEXTS.holdPolicy),
     gdprConsent: parseLocalizedText(row.gdprConsent, DEFAULT_RESERVATION_GUEST_TEXTS.gdprConsent),
   };
 }

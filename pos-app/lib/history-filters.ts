@@ -26,7 +26,7 @@ export function saleHasReservation(
   );
 }
 
-export function saleHasAdjustment(sale: Pick<SaleRecord, "activityLog">): boolean {
+export function saleHasAdjustment(sale: Pick<SaleRecord, "activityLog"> & Partial<Pick<SaleRecord, "items">>): boolean {
   return saleHasHistoryAlert(sale);
 }
 

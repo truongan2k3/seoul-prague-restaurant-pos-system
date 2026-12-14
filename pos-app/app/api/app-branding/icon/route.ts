@@ -31,7 +31,7 @@ export async function GET(request: Request) {
     const result = new ImageResponse(image, { width: size, height: size });
     // Buffer rendering here so a corrupt logo can use the default icon too.
     return new Response(await result.arrayBuffer(), {
-      headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=3600" },
+      headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400, s-maxage=2592000, stale-while-revalidate=86400" },
     });
   } catch {
     return fallback();

@@ -41,7 +41,7 @@ export function useChristmasThemeActive(): boolean {
     if (businessId) return;
     let cancelled = false;
     const load = () => {
-      void fetch("/api/theme/festive", { cache: "no-store" })
+      void fetch("/api/theme/festive")
         .then((res) => (res.ok ? res.json() : null))
         .then((payload: { christmasThemeEnabled?: boolean } | null) => {
           if (!cancelled && payload) {

@@ -592,7 +592,7 @@ export function ReservationIncomingListener({
             {reservation.notes ? (
               <div>
                 <dt className="text-gray-500 dark:text-gray-400">{translate("resNotes")}</dt>
-                <dd className="mt-1 text-gray-800 dark:text-gray-200">{reservation.notes}</dd>
+                <dd className="mt-1 max-h-[40vh] overflow-y-auto whitespace-pre-wrap break-words text-gray-800 dark:text-gray-200">{reservation.notes}</dd>
               </div>
             ) : null}
           </dl>

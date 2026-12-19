@@ -1409,7 +1409,7 @@ export function ReservationsView({ tables, onRefreshTables }: ReservationsViewPr
             ) : null}
             <label className="block text-sm">
               <span className="text-gray-500">{translate("resNotes")}</span>
-              <textarea value={formNotes} onChange={(e) => setFormNotes(e.target.value)} className="pos-input mt-1 min-h-[72px]" />
+              <textarea value={formNotes} onChange={(e) => setFormNotes(e.target.value)} className="pos-input mt-1 min-h-[72px] max-h-[45vh] resize-y break-words [field-sizing:content]" />
             </label>
             <label className="block text-sm">
               <span className="text-gray-500">{translate("resGuestNoteLabel")}</span>
@@ -1418,9 +1418,12 @@ export function ReservationsView({ tables, onRefreshTables }: ReservationsViewPr
                 maxLength={500}
                 onChange={(event) => setEditGuestNote(event.target.value)}
                 placeholder={translate("resGuestNotePlaceholder")}
-                className="pos-input mt-1 min-h-[72px]"
+                className="pos-input mt-1 min-h-[96px] max-h-[45vh] resize-y whitespace-pre-wrap break-words [field-sizing:content]"
               />
-              <span className="mt-1 block text-xs text-gray-500 dark:text-gray-400">{translate("resGuestNoteHint")}</span>
+              <span className="mt-1 flex justify-between gap-3 text-xs text-gray-500 dark:text-gray-400">
+                <span>{translate(editTarget?.status === "pending" ? "resGuestNotePendingHint" : "resGuestNoteHint")}</span>
+                <span className="shrink-0 tabular-nums">{editGuestNote.length}/500</span>
+              </span>
             </label>
             <button
               type="button"
@@ -1591,9 +1594,12 @@ export function ReservationsView({ tables, onRefreshTables }: ReservationsViewPr
               maxLength={500}
               onChange={(event) => setCancelGuestNote(event.target.value)}
               placeholder={translate("resGuestNotePlaceholder")}
-              className="pos-input mt-1 min-h-[72px]"
+              className="pos-input mt-1 min-h-[96px] max-h-[45vh] resize-y whitespace-pre-wrap break-words [field-sizing:content]"
             />
-            <span className="mt-1 block text-xs text-gray-500 dark:text-gray-400">{translate("resGuestNoteHint")}</span>
+            <span className="mt-1 flex justify-between gap-3 text-xs text-gray-500 dark:text-gray-400">
+              <span>{translate("resGuestNoteHint")}</span>
+              <span className="shrink-0 tabular-nums">{cancelGuestNote.length}/500</span>
+            </span>
           </label>
           <button
             type="button"

@@ -94,7 +94,7 @@ export function ReservationReminderModal({
             {reservation.notes?.trim() ? (
               <div>
                 <dt className="text-gray-500 dark:text-gray-400">{translate("resNotes")}</dt>
-                <dd className="mt-1 whitespace-pre-wrap rounded-lg bg-gray-50 px-3 py-2 text-gray-800 dark:bg-gray-900 dark:text-gray-200">
+                <dd className="mt-1 max-h-[40vh] overflow-y-auto whitespace-pre-wrap break-words rounded-lg bg-gray-50 px-3 py-2 text-gray-800 dark:bg-gray-900 dark:text-gray-200">
                   {reservation.notes}
                 </dd>
               </div>

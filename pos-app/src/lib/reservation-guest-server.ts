@@ -563,6 +563,45 @@ export async function patchReservationEmailStatus(
   }
 }
 
+/** Staff message waiting for a pending reservation; emailed when staff confirm. */
+export async function readPendingGuestMessage(reservationId: string): Promise<string | null> {
+  try {
+    const admin = createSupabaseAdmin();
+    const { data, error } = await admin
+      .from("reservations")
+      .select("pending_guest_message")
+      .eq("id", reservationId)
+      .maybeSingle();
+    if (error) return null;
+    const value = (data as { pending_guest_message?: string | null } | null)?.pending_guest_message;
+    return value?.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Queue (append) or clear the staff message for a pending reservation.
+ * Returns false when the column is missing (SQL patch not run yet). */
+export async function writePendingGuestMessage(reservationId: string, message: string | null): Promise<boolean> {
+  try {
+    const admin = createSupabaseAdmin();
+    let next: string | null = null;
+    if (message?.trim()) {
+      const previous = await readPendingGuestMessage(reservationId);
+      const add = message.trim();
+      next = previous && previous !== add ? `${previous}\n\n${add}` : add;
+      next = next.slice(-1000);
+    }
+    const { error } = await admin
+      .from("reservations")
+      .update({ pending_guest_message: next })
+      .eq("id", reservationId);
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
 async function validateSlotCapacity(params: {
   settings: ReservationGuestSettings;
   date: string;

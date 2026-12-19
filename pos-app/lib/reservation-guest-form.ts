@@ -340,6 +340,7 @@ export function parseReservationBbqNotes(notes?: string | null): {
     }
   }
 
-  const noteText = raw.replace(BBQ_NOTE_TAG_RE, "").replace(/\s{2,}/g, " ").trim();
+  // Collapse spaces left by the tag, but keep the guest's line breaks.
+  const noteText = raw.replace(BBQ_NOTE_TAG_RE, "").replace(/[ \t]{2,}/g, " ").trim();
   return { bbq, noteText };
 }

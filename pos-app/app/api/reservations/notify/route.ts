@@ -9,6 +9,7 @@ import {
 import {
   fetchReservationEmailContext,
   patchReservationEmailStatus,
+  writePendingGuestMessage,
 } from "@/src/lib/reservation-guest-server";
 
 const ALLOWED: ReservationEmailKind[] = ["received", "cancelled", "updated", "no_show"];
@@ -77,8 +78,13 @@ export async function POST(request: Request) {
   }
 
   // Only send reservation confirmation / update emails after staff confirms.
+  const staffNote =
+    typeof body.guestNote === "string" ? body.guestNote.trim().slice(0, 500) || undefined : undefined;
+
   if (data.status === "pending" && (type === "received" || type === "updated")) {
-    return NextResponse.json({ ok: true, emailSent: false });
+    // Keep the staff message; it goes out with the confirmation email.
+    const messageQueued = staffNote ? await writePendingGuestMessage(id, staffNote) : false;
+    return NextResponse.json({ ok: true, emailSent: false, messageQueued });
   }
 
   const cancellationGuestMessage =
@@ -98,7 +104,7 @@ export async function POST(request: Request) {
     notes: data.notes ?? undefined,
     status: data.status,
     cancellationGuestMessage,
-    staffNote: typeof body.guestNote === "string" ? body.guestNote.trim().slice(0, 500) || undefined : undefined,
+    staffNote,
   });
 
   if (type === "cancelled") {

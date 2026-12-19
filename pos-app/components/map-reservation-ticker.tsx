@@ -68,7 +68,8 @@ function ReservationAssignmentCards({ reservations, selectedId = null, busyId = 
         </button>}
         {rows.map((row) => {
           const selected = row.id === selectedId;
-          const bbq = row.wantsGrill ?? parseReservationBbqNotes(row.notes).bbq;
+          const parsedNotes = parseReservationBbqNotes(row.notes);
+          const bbq = row.wantsGrill ?? parsedNotes.bbq;
           const content = <>
             <span className="flex items-center justify-between gap-2"><span className="font-mono text-sm font-semibold tabular-nums text-[var(--foreground)]">{formatInVenueTz(row.reservedAt, language === "cs" ? "cs-CZ" : "en-GB", { hour: "2-digit", minute: "2-digit", hour12: false })}</span>
               <span className="inline-flex items-center gap-1 text-[11px] text-[var(--muted)]">{busyId === row.id ? <Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none" /> : <Users className="h-3 w-3" />}{row.partySize}</span>
@@ -85,6 +86,7 @@ function ReservationAssignmentCards({ reservations, selectedId = null, busyId = 
             </span>
             <span className="mt-1 flex items-center gap-1.5"><span className={`rounded px-1 py-0.5 text-[8px] font-semibold uppercase ${reservationStatusTone(row.status)}`}>{translate(reservationStatusLabelKey(row.status))}</span>{bbq === "yes" && <span className="text-[9px] text-orange-400">BBQ</span>}</span>
             <span className="mt-1 flex items-center gap-1 truncate text-[10px] text-[var(--muted)]"><MapPin className="h-2.5 w-2.5 shrink-0" />{row.tableLabel || translate("mapResTickerNoTable")}</span>
+            {parsedNotes.noteText ? <span className="mt-1 block max-h-20 overflow-y-auto whitespace-pre-wrap break-words text-[10px] leading-snug text-[var(--muted)] [scrollbar-width:thin]">{parsedNotes.noteText}</span> : null}
           </>;
           return <div key={row.id} className={`flex w-52 shrink-0 overflow-hidden rounded-xl border transition-colors motion-reduce:transition-none ${selected ? "border-[#C9A88B] bg-[#C9A88B]/15 shadow-[0_0_12px_rgba(201,168,139,0.1)]" : "border-[var(--border)] bg-[var(--card)]"}`}>
             {onPointerDown && <button type="button" tabIndex={-1} disabled={disabled || busyId !== null}

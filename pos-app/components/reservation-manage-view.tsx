@@ -334,7 +334,7 @@ export function ReservationManageView({ website }: { website?: WebsiteContent })
                     value={notes}
                     onChange={(event) => setNotes(event.target.value)}
                     rows={3}
-                    className="mt-2 w-full rounded-none border border-white/15 bg-[#0B0B0C] px-3 py-3 text-white"
+                    className="mt-2 max-h-[50vh] min-h-[96px] w-full resize-y break-words [field-sizing:content] rounded-none border border-white/15 bg-[#0B0B0C] px-3 py-3 text-white"
                   />
                 </label>
 

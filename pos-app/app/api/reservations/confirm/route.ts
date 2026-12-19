@@ -8,6 +8,8 @@ import {
 import {
   confirmReservationServer,
   patchReservationEmailStatus,
+  readPendingGuestMessage,
+  writePendingGuestMessage,
 } from "@/src/lib/reservation-guest-server";
 
 export async function POST(request: Request) {
@@ -38,6 +40,7 @@ export async function POST(request: Request) {
 
   let emailSent = false;
   let emailError: string | null = null;
+  const pendingMessage = await readPendingGuestMessage(id);
   if (data.guestEmail) {
     // Re-confirming a guest change → guest gets the "Reservation updated" email.
     const emailResult = await sendReservationEmail(reconfirm ? "updated" : "confirmed", {
@@ -49,6 +52,7 @@ export async function POST(request: Request) {
       manageUrl: buildManageUrl(data.manageToken),
       notes: data.notes ?? undefined,
       status: data.status,
+      staffNote: pendingMessage ?? undefined,
     });
     emailSent = emailResult.sent;
     emailError = emailResult.error ?? null;
@@ -57,6 +61,10 @@ export async function POST(request: Request) {
     });
   } else {
     await patchReservationEmailStatus(id, { confirmEmailStatus: "skipped_no_email" });
+  }
+
+  if (pendingMessage && (emailSent || !data.guestEmail)) {
+    await writePendingGuestMessage(id, null);
   }
 
   // No staff push on confirm — already notified as "New reservation".

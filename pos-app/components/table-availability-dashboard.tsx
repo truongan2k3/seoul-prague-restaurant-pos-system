@@ -144,7 +144,6 @@ export function TableAvailabilityDashboard({ tables, reservations, language, sta
       <div className="space-y-4">
         {detailsHeader}
         <ReservationUnavailableSlots dateIso={capacityDateIso} refreshKey={capacityRevision} language={language} now={now} />
-        {renderTableLocks()}
       </div>
     </Modal>}
   </>;

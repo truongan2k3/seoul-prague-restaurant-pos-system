@@ -1,39 +1,46 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { summarizeKdsFloor, type KdsFloorSummary } from "@/lib/kds-floor-summary";
-import type { RestaurantTable } from "@/lib/types";
-import type { StationOrderItem } from "@/lib/realtime-pos-sync";
-import { fetchCheckedInReservations, subscribeToReservationChanges } from "@/src/lib/reservation-actions";
+import { summarizeKdsDay, type KdsDaySummary } from "@/lib/kds-floor-summary";
+import { todayIsoDateInVenue } from "@/lib/venue-timezone";
+import { fetchKdsDayReservations, subscribeToReservationChanges } from "@/src/lib/reservation-actions";
 
-type SeatedParty = Parameters<typeof summarizeKdsFloor>[1][number];
+type DayRow = Parameters<typeof summarizeKdsDay>[0][number];
 
-/** Seated tables + guests for the kitchen header. Reservations (incl. walk-ins)
- * load once and on reservation changes, debounced. */
-export function useKdsFloorSummary(tables: RestaurantTable[], items: StationOrderItem[]): KdsFloorSummary {
-  const [reservations, setReservations] = useState<SeatedParty[]>([]);
+/** Upcoming tables/guests and served guests for today. Loads once and on
+ * reservation changes (debounced); the date re-checks every 10 minutes. */
+export function useKdsDaySummary(enabled: boolean): KdsDaySummary | null {
+  const [rows, setRows] = useState<DayRow[] | null>(null);
+  const [today, setToday] = useState(() => todayIsoDateInVenue());
   useEffect(() => {
+    if (!enabled) return;
+    const timer = window.setInterval(() => setToday(todayIsoDateInVenue()), 10 * 60_000);
+    return () => window.clearInterval(timer);
+  }, [enabled]);
+  useEffect(() => {
+    if (!enabled) return;
     let cancelled = false;
     let timer: number | undefined;
-    const load = async () => {
-      try {
-        const { data, error } = await fetchCheckedInReservations();
+    const load = () => {
+      void fetchKdsDayReservations(today).then(({ data, error }) => {
         if (cancelled || error) return;
-        setReservations((data ?? []).map((row) => ({
-          status: "checked_in",
+        setRows((data ?? []).map((row) => ({
+          status: row.status,
           partySize: Number(row.party_size) || 0,
           actualPartySize: row.actual_party_size == null ? undefined : Number(row.actual_party_size),
+          reservedAt: new Date(row.reserved_at),
+          checkedInAt: row.checked_in_at ? new Date(row.checked_in_at) : undefined,
           tableId: row.table_id ?? undefined,
           secondaryTableId: row.secondary_table_id ?? undefined,
           tertiaryTableId: row.tertiary_table_id ?? undefined,
         })));
-      } catch { /* keep the last counts */ }
+      }, () => { /* keep the last counts */ });
     };
-    void load();
+    load();
     const unsubscribe = subscribeToReservationChanges({
-      onChange: () => { window.clearTimeout(timer); timer = window.setTimeout(() => void load(), 2000); },
+      onChange: () => { window.clearTimeout(timer); timer = window.setTimeout(load, 2000); },
     });
     return () => { cancelled = true; window.clearTimeout(timer); unsubscribe(); };
-  }, []);
-  return useMemo(() => summarizeKdsFloor(tables, reservations, items), [tables, reservations, items]);
+  }, [enabled, today]);
+  return useMemo(() => (rows ? summarizeKdsDay(rows, today) : null), [rows, today]);
 }

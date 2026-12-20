@@ -70,13 +70,15 @@ function nowIso() {
   return new Date().toISOString();
 }
 
-/** Guests currently seated (check-ins and walk-ins) — small query for the KDS header. */
-export async function fetchCheckedInReservations() {
+/** Today's bookings and walk-ins (small column set) for the KDS header counts. */
+export async function fetchKdsDayReservations(dateIso: string) {
+  const { startIso, endExclusiveIso } = venueDayRangeUtc(dateIso);
   return supabase
     .from("reservations")
-    .select("id, status, party_size, actual_party_size, table_id, secondary_table_id, tertiary_table_id")
-    .eq("status", "checked_in")
-    .limit(200);
+    .select("status, party_size, actual_party_size, reserved_at, checked_in_at, table_id, secondary_table_id, tertiary_table_id")
+    .in("status", ["pending", "confirmed", "late", "checked_in", "completed"])
+    .or(`and(reserved_at.gte.${startIso},reserved_at.lt.${endExclusiveIso}),and(checked_in_at.gte.${startIso},checked_in_at.lt.${endExclusiveIso})`)
+    .limit(1000);
 }
 
 export async function fetchReservations(since?: Date) {

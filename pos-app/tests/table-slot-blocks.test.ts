@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { blockedTableLabels, evaluateReservationCapacity, tableSlotKey } from "@/lib/reservation-capacity-engine";
 import { RESERVATION_FLOOR_TABLES } from "@/lib/reservation-floor-plan";
 import { buildTableSlotGrid, toggleTableSlotBlock } from "@/lib/table-slot-availability";
-import { summarizeKdsFloor } from "@/lib/kds-floor-summary";
+import { summarizeKdsDay } from "@/lib/kds-floor-summary";
 
 const date = "2030-06-14";
 const floor = (blockedSlots: Record<string, string[]> = {}) => RESERVATION_FLOOR_TABLES.map((table) => ({
@@ -46,13 +46,15 @@ test("toggling keeps today and later, drops past days", () => {
   assert.deepEqual(toggleTableSlotBlock(next, "2030-06-14T18:00", false, "2030-06-14"), ["2030-06-14T19:00"]);
 });
 
-test("KDS header counts seated tables and guests", () => {
-  const summary = summarizeKdsFloor(
-    [{ id: "t1", label: "A1", status: "waiting" }, { id: "t2", label: "A2", status: "ready" },
-      { id: "t3", label: "C1", status: "waiting" }, { id: "t4", label: "Wolt", status: "waiting" },
-      { id: "t5", label: "C2", status: "empty" }],
-    [{ status: "checked_in", partySize: 8, actualPartySize: 9, tableId: "t1", secondaryTableId: "t2" }],
-    [{ tableId: "t3", name: "BBQ Sauces · 4", notes: "BBQ Sauces · 4" }],
-  );
-  assert.deepEqual(summary, { tables: 3, guests: 13, unknownTables: 0 });
+test("KDS header counts upcoming bookings and guests served today", () => {
+  const at = (hhmm: string) => new Date(`2030-06-14T${hhmm}:00Z`);
+  const summary = summarizeKdsDay([
+    { status: "confirmed", partySize: 4, reservedAt: at("17:00"), tableId: "t1" },
+    { status: "pending", partySize: 10, reservedAt: at("18:00"), tableId: "t2", secondaryTableId: "t3" },
+    { status: "late", partySize: 2, reservedAt: at("10:00") },
+    { status: "checked_in", partySize: 6, actualPartySize: 7, reservedAt: at("09:00"), checkedInAt: at("09:10") },
+    { status: "completed", partySize: 3, reservedAt: at("08:00") },
+    { status: "confirmed", partySize: 5, reservedAt: new Date("2030-06-15T17:00:00Z") },
+  ], date);
+  assert.deepEqual(summary, { upcomingTables: 4, upcomingGuests: 16, servedGuests: 10 });
 });

@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { CalendarDays, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Hourglass, Users, X } from "lucide-react";
+import { useKdsDaySummary } from "@/hooks/use-kds-floor-summary";
 import { HeaderClockWithStatus } from "@/components/connection-status-badge";
 import { MapFloorChristmasEdges } from "@/components/christmas-theme-overlay";
 import { MapReservationTicker } from "@/components/map-reservation-ticker";
@@ -142,6 +143,8 @@ export function MapView({
       fulfillmentStatus: undefined, orders: [] }))
     : tables, [planning, tables]);
   const floorOrderItems = planning ? EMPTY_ORDER_ITEMS : orderItems;
+  const floorVersion = useMemo(() => tables.map((table) => `${table.id}:${table.status}:${table.guestCount ?? ""}`).join("|"), [tables]);
+  const daySummary = useKdsDaySummary(true, floorVersion);
   const assignment = useReservationMapAssignment({ tables: floorTables, reservations: plannedReservations,
     disabled: editMode, durationMinutes: settings.reservationDurationMinutes, bufferMinutes: settings.reservationBufferMinutes,
     now: slaClock, onAssigned: onReservationAssigned, unavailableMessage: translate("mapResAssignUnavailable") });
@@ -275,29 +278,27 @@ export function MapView({
     <FloorTableIndicatorProvider active={tables.some(table => table.status !== "empty")}>
     <div className="flex h-full flex-col bg-background text-[var(--foreground)]">
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--pos-raised)] px-2.5 py-1.5 sm:gap-3 sm:px-4 sm:py-2.5 lg:px-6 lg:py-3">
-        <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2.5">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] sm:gap-2.5 [&::-webkit-scrollbar]:hidden">
           <h1 className="pos-header-title shrink-0">
             {translate("map")}
           </h1>
-          <div className="hidden items-center gap-3 text-xs text-[var(--muted)] md:flex">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full border border-[var(--border)] bg-[var(--card)]" />
-              {translate("available")}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.7)]" />
-              {translate("preparing")}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]" />
-              {translate("ready")}
-            </span>
-          </div>
+          {daySummary && !planning && (
+            <div className="flex shrink-0 items-center gap-1 text-[11px] font-semibold tabular-nums sm:gap-1.5 sm:text-xs">
+              <span title={translate("mapServedGuests")}
+                className="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-1 text-emerald-700 dark:text-emerald-200 sm:px-2">
+                <Users className="h-3.5 w-3.5" aria-hidden /><span className="hidden lg:inline">{translate("mapServedGuests")}:</span>{daySummary.servedGuests}
+              </span>
+              <span title={translate("mapUpcomingGuests")}
+                className="inline-flex items-center gap-1 rounded-md border border-[#C9A88B]/35 bg-[#C9A88B]/10 px-1.5 py-1 text-[#8a6a4f] dark:text-[#E8D5C4] sm:px-2">
+                <Hourglass className="h-3.5 w-3.5" aria-hidden /><span className="hidden lg:inline">{translate("mapUpcomingGuests")}:</span>{daySummary.upcomingGuests}
+              </span>
+            </div>
+          )}
           {!editMode && !planning && <TableSlotAvailabilityButton language={language} />}
           {!planning && <button
             type="button"
             onClick={() => setEditMode((value) => !value)}
-            className={`shrink-0 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors sm:rounded-lg sm:px-3 sm:py-1.5 sm:text-sm ${
+            className={`hidden shrink-0 rounded-md border md:inline-block px-2 py-1 text-[11px] font-medium transition-colors sm:rounded-lg sm:px-3 sm:py-1.5 sm:text-sm ${
               editMode
                 ? "border-[var(--pos-champagne)]/50 bg-[var(--pos-champagne)]/15 text-[var(--pos-champagne)]"
                 : "border-[var(--border)] bg-[var(--card)] text-[var(--foreground)]"

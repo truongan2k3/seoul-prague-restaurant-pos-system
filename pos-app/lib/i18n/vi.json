@@ -473,6 +473,8 @@
   "guestCountHint": "Chạm vào số khách để mở bàn. Bấm + nếu đông hơn.",
   "guestCountConfirm": "Mở bàn",
   "guestCountUnit": "khách",
+  "mapServedGuests": "Khách đã phục vụ",
+  "mapUpcomingGuests": "Khách còn lại",
   "resPlanOnFloor": "Xếp bàn trên sơ đồ",
   "mapPlanTitle": "Đang xếp bàn cho ngày",
   "mapPlanHint": "Chạm vào đặt bàn bên dưới rồi chạm vào bàn (hoặc kéo thả vào bàn).",

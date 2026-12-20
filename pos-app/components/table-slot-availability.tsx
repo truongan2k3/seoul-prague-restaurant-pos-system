@@ -191,13 +191,13 @@ export function TableSlotAvailabilityButton({ language, className = "" }: { lang
   const copy = copyFor(language);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)}
+      <button type="button" onClick={() => setOpen(true)} aria-label={copy.button} title={copy.button}
         className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-[11px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/20 sm:rounded-lg sm:px-3 sm:py-1.5 sm:text-sm dark:text-emerald-200 ${className}`}>
         <span className="relative flex h-2.5 w-2.5">
           <span className="absolute inset-0 animate-ping rounded-full bg-emerald-400/60 motion-reduce:hidden [animation-duration:2.4s]" />
           <span className="relative h-2.5 w-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(52,211,153,0.7)]" />
         </span>
-        {copy.button}
+        <span className="hidden sm:inline">{copy.button}</span>
       </button>
       {open && <TableSlotAvailabilityModal open onClose={() => setOpen(false)} language={language} />}
     </>

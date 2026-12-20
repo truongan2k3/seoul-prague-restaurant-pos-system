@@ -9,7 +9,7 @@ import { todayIsoDateInVenue } from "@/lib/venue-timezone";
 
 const COPY = {
   en: {
-    button: "Free times", title: "Free times by table", today: "Today",
+    button: "Availability", title: "Availability by table", today: "Today",
     available: "Free", busy: "Booked / seated", blocked: "Closed by staff",
     hint: "Tap a green time to close it for that table (guests can no longer book it). Tap a red time to reopen it.",
     none: "No more times today.", loading: "Loading…", error: "Could not load times.",
@@ -17,7 +17,7 @@ const COPY = {
     close: "Close", reopen: "Reopen", seats: "seats",
   },
   cs: {
-    button: "Volné časy", title: "Volné časy podle stolů", today: "Dnes",
+    button: "Availability", title: "Availability podle stolů", today: "Dnes",
     available: "Volno", busy: "Rezervováno / obsazeno", blocked: "Uzavřeno obsluhou",
     hint: "Klepnutím na zelený čas ho pro daný stůl uzavřete (hosté si ho už nemohou rezervovat). Klepnutím na červený čas ho znovu otevřete.",
     none: "Dnes už nejsou žádné časy.", loading: "Načítání…", error: "Časy se nepodařilo načíst.",
@@ -25,7 +25,7 @@ const COPY = {
     close: "Uzavřít", reopen: "Otevřít", seats: "míst",
   },
   vi: {
-    button: "Giờ trống", title: "Giờ trống theo bàn", today: "Hôm nay",
+    button: "Availability", title: "Availability theo bàn", today: "Hôm nay",
     available: "Còn trống", busy: "Đã đặt / đang ngồi", blocked: "Staff đã khóa",
     hint: "Chạm giờ màu xanh để khóa giờ đó cho bàn (khách không chọn được nữa). Chạm giờ màu đỏ để mở lại.",
     none: "Hôm nay không còn khung giờ nào.", loading: "Đang tải…", error: "Không tải được khung giờ.",

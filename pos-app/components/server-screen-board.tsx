@@ -1893,12 +1893,12 @@ export function ServerScreenBoard({ station }: ServerScreenBoardProps) {
             {orderCards.length}
           </span>
           <span className="flex shrink-0 items-center gap-1.5 text-sm font-semibold tabular-nums sm:text-base"
-            title={floorSummary.unknownTables ? `${floorSummary.unknownTables} ${floorCopy.tables} ?` : undefined}>
+>
             <span className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-[#E8D5C4]">
               <LayoutGrid className="h-4 w-4 opacity-70" aria-hidden />{floorSummary.tables} {floorCopy.tables}
             </span>
             <span className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-[#E8D5C4]">
-              <Users className="h-4 w-4 opacity-70" aria-hidden />{floorSummary.guests}{floorSummary.unknownTables ? "+" : ""} {floorCopy.guests}
+              <Users className="h-4 w-4 opacity-70" aria-hidden />{floorSummary.guests} {floorCopy.guests}
             </span>
           </span>
           </div>

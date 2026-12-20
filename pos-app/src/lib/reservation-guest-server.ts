@@ -114,7 +114,7 @@ function parseOperatingHours(value: unknown): ReservationOperatingHours {
   };
 }
 
-async function fetchReservationGuestSettings(): Promise<ReservationGuestSettings> {
+export async function fetchReservationGuestSettings(): Promise<ReservationGuestSettings> {
   try {
     const admin = createSupabaseAdmin();
     const auth = await readAuthSession();
@@ -255,6 +255,19 @@ type DayCapacityContext = {
   occupiedTables: OccupiedTableInput[];
 };
 
+/** Staff-closed start times per table label (empty when the SQL patch is missing). */
+export async function loadTableSlotBlocks(): Promise<Map<string, string[]>> {
+  const blocks = new Map<string, string[]>();
+  try {
+    const { data, error } = await createSupabaseAdmin().from("tables").select("label, blocked_slots");
+    if (error) return blocks;
+    for (const row of (data ?? []) as Array<{ label: string; blocked_slots?: string[] | null }>) {
+      if (row.blocked_slots?.length) blocks.set(String(row.label).trim().toUpperCase(), row.blocked_slots);
+    }
+  } catch { /* column not installed yet */ }
+  return blocks;
+}
+
 export async function loadDayCapacityContext(dateIso: string, savedSettings?: ReservationGuestSettings): Promise<DayCapacityContext> {
   const settings = savedSettings ?? await fetchReservationGuestSettings();
   const admin = createSupabaseAdmin();
@@ -264,9 +277,11 @@ export async function loadDayCapacityContext(dateIso: string, savedSettings?: Re
     try {
       const auth = await readAuthSession();
       const { source } = await loadLiveTableAvailability(auth?.businessId ?? null);
+      const slotBlocks = await loadTableSlotBlocks();
       return { settings: { ...settings, reservationDurationMinutes: source.durationMinutes,
         reservationBufferMinutes: source.bufferMinutes }, reservations: source.reservations,
-        occupiedTables: availabilityOccupancyInputs(source) };
+        occupiedTables: availabilityOccupancyInputs(source).map((table) => ({
+          ...table, blockedSlots: slotBlocks.get(table.label.trim().toUpperCase()) ?? null })) };
     } catch { /* Preserve existing booking behavior while the additive migration is being installed. */ }
   }
 
@@ -330,21 +345,25 @@ export async function loadDayCapacityContext(dateIso: string, savedSettings?: Re
 
   let occupiedTables: OccupiedTableInput[] = [];
   try {
-    const floorResult = await admin
+    let floorResult = await admin
       .from("tables")
-      .select("label, status, occupied_at, availability_blocked");
+      .select("label, status, occupied_at, availability_blocked, blocked_slots");
+    if (floorResult.error && /blocked_slots/i.test(floorResult.error.message)) {
+      floorResult = await admin.from("tables").select("label, status, occupied_at, availability_blocked") as typeof floorResult;
+    }
     let floorRows = floorResult.data;
     if (floorResult.error) {
       if (!/availability_blocked/i.test(floorResult.error.message)) throw floorResult.error;
       const legacy = await admin.from("tables").select("label, status, occupied_at");
       if (legacy.error) throw legacy.error;
-      floorRows = (legacy.data ?? []).map((row) => ({ ...row, availability_blocked: false }));
+      floorRows = (legacy.data ?? []).map((row) => ({ ...row, availability_blocked: false, blocked_slots: null }));
     }
     occupiedTables = (floorRows ?? []).map((row) => ({
       label: String(row.label),
       occupied: row.status === "waiting" || row.status === "ready",
       occupiedAt: (row as { occupied_at?: string | null }).occupied_at ?? null,
       blocked: row.availability_blocked === true || !["empty", "waiting", "ready"].includes(String(row.status)),
+      blockedSlots: (row as { blocked_slots?: string[] | null }).blocked_slots ?? null,
     }));
   } catch (error) {
     throw new Error(error instanceof Error ? error.message : "Could not read current floor availability.");

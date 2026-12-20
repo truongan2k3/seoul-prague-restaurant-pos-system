@@ -13,7 +13,9 @@ import {
 import {
   ArrowLeft,
   History,
+  LayoutGrid,
   RefreshCw,
+  Users,
   Volume2,
   VolumeX,
 } from "lucide-react";
@@ -91,6 +93,7 @@ import {
 } from "@/lib/server-screen";
 import { normalizeOrderItemStatus } from "@/lib/order-status";
 import type { LanguageCode, MenuItem, RestaurantTable, Station } from "@/lib/types";
+import { useKdsFloorSummary } from "@/hooks/use-kds-floor-summary";
 import {
   autoFirePendingItems,
   autoServeExpiredReadyItems,
@@ -642,6 +645,12 @@ export function ServerScreenBoard({ station }: ServerScreenBoardProps) {
       window.clearInterval(timer);
     };
   }, [station, reloadStationItems]);
+
+  const floorSummary = useKdsFloorSummary(tables, items);
+  const floorCopy = language === "cs" ? { tables: "stolů", guests: "hostů" }
+    : language === "vi" ? { tables: "bàn", guests: "khách" }
+    : language === "zh" ? { tables: "桌", guests: "位客人" }
+    : { tables: "tables", guests: "guests" };
 
   const tableLabelById = useMemo(() => {
     const map = new Map<string, string>();
@@ -1882,6 +1891,15 @@ export function ServerScreenBoard({ station }: ServerScreenBoardProps) {
           </h1>
           <span className="shrink-0 text-sm tabular-nums text-white/40">
             {orderCards.length}
+          </span>
+          <span className="flex shrink-0 items-center gap-1.5 text-sm font-semibold tabular-nums sm:text-base"
+            title={floorSummary.unknownTables ? `${floorSummary.unknownTables} ${floorCopy.tables} ?` : undefined}>
+            <span className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-[#E8D5C4]">
+              <LayoutGrid className="h-4 w-4 opacity-70" aria-hidden />{floorSummary.tables} {floorCopy.tables}
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-[#E8D5C4]">
+              <Users className="h-4 w-4 opacity-70" aria-hidden />{floorSummary.guests}{floorSummary.unknownTables ? "+" : ""} {floorCopy.guests}
+            </span>
           </span>
           </div>
           <button type="button" data-server-interactive aria-pressed={deviceSoundEnabled}

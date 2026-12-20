@@ -30,6 +30,7 @@ import { fetchTableSummaries, mapTablesResponse } from "@/src/lib/supabase-data"
 import { subscribeToPostgresRowChanges } from "@/lib/realtime-subscribe";
 import { applyTableRealtimeEvent } from "@/lib/realtime-pos-sync";
 import { TableAvailabilityDashboard } from "@/components/table-availability-dashboard";
+import { TableSlotAvailabilityButton } from "@/components/table-slot-availability";
 import { useSettings } from "@/contexts/settings-context";
 import {
   formatReservationTableLabels,
@@ -289,6 +290,8 @@ export function CfdReservationPanel({ open, onClose, language, onWelcome, websit
           </h2>
         </div>
         <div className="flex items-center gap-2">
+          {!showCreate ? <TableSlotAvailabilityButton language={language}
+            className="rounded-full! border-emerald-400/40! px-3.5! py-2.5! text-emerald-200!" /> : null}
           {!showCreate ? (
             <button
               type="button"

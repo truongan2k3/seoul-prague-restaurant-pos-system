@@ -11,6 +11,7 @@ import { GeneralKitchenMessageButton } from "@/components/general-kitchen-messag
 import { EmbeddedPrintStationButton } from "@/components/embedded-print-station";
 import { FloorTableIndicatorProvider } from "@/components/floor-table-indicator";
 import { TableCard } from "@/components/table-card";
+import { TableSlotAvailabilityButton } from "@/components/table-slot-availability";
 import { TableEditModal } from "@/components/table-edit-modal";
 import { useApp } from "@/contexts/app-context";
 import { useSettings } from "@/contexts/settings-context";
@@ -273,6 +274,7 @@ export function MapView({
               {translate("ready")}
             </span>
           </div>
+          {!editMode && <TableSlotAvailabilityButton language={language} />}
           <button
             type="button"
             onClick={() => setEditMode((value) => !value)}

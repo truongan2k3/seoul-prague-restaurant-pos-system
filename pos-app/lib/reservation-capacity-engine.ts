@@ -63,7 +63,24 @@ export type OccupiedTableInput = {
   /** When occupancy started (optional). Used to estimate when the table frees. */
   occupiedAt?: string | Date | null;
   blocked?: boolean;
+  /** Start times staff closed for this table, as "YYYY-MM-DDTHH:MM" venue wall time. */
+  blockedSlots?: string[] | null;
 };
+
+/** Key for a staff-closed start time on one table. */
+export function tableSlotKey(dateIso: string, time: string): string {
+  return `${dateIso}T${time.slice(0, 5)}`;
+}
+
+/** Tables staff closed for reservations starting at exactly this slot. */
+export function slotBlockedTableLabels(tables: OccupiedTableInput[] | undefined, dateIso: string, time: string): Set<string> {
+  const key = tableSlotKey(dateIso, time);
+  const labels = new Set<string>();
+  for (const table of tables ?? []) {
+    if (table.blockedSlots?.includes(key)) labels.add(normalizeTableLabel(table.label));
+  }
+  return labels;
+}
 
 export type CapacityEvaluateInput = {
   dateIso: string;
@@ -285,6 +302,7 @@ export function blockedTableLabels(input: {
   const nowMs = input.nowMs ?? Date.now();
   const durationMs = input.durationMinutes * 60 * 1000;
 
+  for (const label of slotBlockedTableLabels(input.occupiedTables, input.dateIso, input.time)) blocked.add(label);
   for (const table of input.occupiedTables ?? []) {
     if (table.blocked) { blocked.add(normalizeTableLabel(table.label)); continue; }
     if (!table.occupied) continue;

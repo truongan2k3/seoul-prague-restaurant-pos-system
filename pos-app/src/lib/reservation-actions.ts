@@ -70,6 +70,15 @@ function nowIso() {
   return new Date().toISOString();
 }
 
+/** Guests currently seated (check-ins and walk-ins) — small query for the KDS header. */
+export async function fetchCheckedInReservations() {
+  return supabase
+    .from("reservations")
+    .select("id, status, party_size, actual_party_size, table_id, secondary_table_id, tertiary_table_id")
+    .eq("status", "checked_in")
+    .limit(200);
+}
+
 export async function fetchReservations(since?: Date) {
   let query = supabase
     .from("reservations")

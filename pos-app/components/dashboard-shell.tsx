@@ -216,6 +216,8 @@ function LoadingShell({
 export function DashboardShell({ initialEet = false }: { initialEet?: boolean }) {
   const { currentStaffUser, refreshStaffList, translate } = useApp();
   const [activeTab, setActiveTab] = useState<NavId>(initialEet ? "settings" : "map");
+  /** Floor map planning date (another day's reservations); null = live floor. */
+  const [mapPlanDate, setMapPlanDate] = useState<string | null>(null);
   const [voucherFocusOrderId, setVoucherFocusOrderId] = useState<string | null>(null);
   const [tables, setTables] = useState<RestaurantTable[]>([]);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
@@ -637,10 +639,13 @@ export function DashboardShell({ initialEet = false }: { initialEet?: boolean })
             onRefresh={refreshPosData}
             onTableClick={tableOrder.handleTableClick}
             actionError={tableOrder.actionError}
+            planDate={mapPlanDate}
+            onPlanDateChange={setMapPlanDate}
           />
         );
       case "reservations":
-        return <ReservationsView tables={tables} onRefreshTables={reloadTables} />;
+        return <ReservationsView tables={tables} onRefreshTables={reloadTables}
+          onPlanOnFloor={(dateIso) => { setMapPlanDate(dateIso); setActiveTab("map"); }} />;
       case "history":
         return (
           <HistoryView

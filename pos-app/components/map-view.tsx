@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { X } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { HeaderClockWithStatus } from "@/components/connection-status-badge";
 import { MapFloorChristmasEdges } from "@/components/christmas-theme-overlay";
 import { MapReservationTicker } from "@/components/map-reservation-ticker";
@@ -40,6 +40,16 @@ interface MapViewProps {
   onRefresh: () => void;
   onTableClick: (table: RestaurantTable) => void;
   actionError?: string | null;
+  /** Plan another day's reservations on the floor (YYYY-MM-DD); null = live floor. */
+  planDate?: string | null;
+  onPlanDateChange?: (dateIso: string | null) => void;
+}
+
+const EMPTY_ORDER_ITEMS: OrderItem[] = [];
+
+function shiftIsoDate(dateIso: string, days: number): string {
+  const [y, m, d] = dateIso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
 
 type DragState = {
@@ -108,6 +118,8 @@ export function MapView({
   onRefresh,
   onTableClick,
   actionError,
+  planDate = null,
+  onPlanDateChange,
 }: MapViewProps) {
   const { translate, language } = useApp();
   const { settings } = useSettings();
@@ -121,21 +133,27 @@ export function MapView({
   const onReservationAssigned = useCallback((updated: ReservationRecord) => {
     setPlannedReservations((current) => current.map((row) => row.id === updated.id ? updated : row));
   }, []);
-  const assignment = useReservationMapAssignment({ tables, reservations: plannedReservations,
+  const venueTodayIso = todayIsoDateInVenue();
+  // Planning mode: another day's bookings on an empty floor (live seating ignored).
+  const planning = Boolean(planDate && planDate > venueTodayIso);
+  const viewDateIso = planning && planDate ? planDate : venueTodayIso;
+  const floorTables = useMemo(() => planning
+    ? tables.map((table) => ({ ...table, status: "empty" as const, occupiedAt: undefined, paymentStatus: undefined,
+      fulfillmentStatus: undefined, orders: [] }))
+    : tables, [planning, tables]);
+  const floorOrderItems = planning ? EMPTY_ORDER_ITEMS : orderItems;
+  const assignment = useReservationMapAssignment({ tables: floorTables, reservations: plannedReservations,
     disabled: editMode, durationMinutes: settings.reservationDurationMinutes, bufferMinutes: settings.reservationBufferMinutes,
     now: slaClock, onAssigned: onReservationAssigned, unavailableMessage: translate("mapResAssignUnavailable") });
 
-  const venueTodayIso = todayIsoDateInVenue();
-
   const loadPlannedReservations = useCallback(async () => {
-    const dateIso = todayIsoDateInVenue();
-    const { startIso } = venueDayRangeUtc(dateIso);
+    const { startIso } = venueDayRangeUtc(viewDateIso);
     const { data, error } = await fetchReservations(new Date(startIso));
     if (error || !data) return;
     const reservations = mapReservationsResponse(data);
     reconcileFloorBillReservations(reservations);
     setPlannedReservations(reservations);
-  }, []);
+  }, [viewDateIso]);
 
   useEffect(() => {
     void loadPlannedReservations();
@@ -145,8 +163,8 @@ export function MapView({
   }, [loadPlannedReservations]);
 
   const plannedByTableId = useMemo(
-    () => buildPlannedByTableId(plannedReservations, language, venueTodayIso),
-    [plannedReservations, language, venueTodayIso],
+    () => buildPlannedByTableId(plannedReservations, language, viewDateIso),
+    [plannedReservations, language, viewDateIso],
   );
 
   useEffect(() => {
@@ -155,8 +173,8 @@ export function MapView({
   }, []);
 
   const slaAlertTableIds = useMemo(
-    () => tableIdsWithSlaBreach(orderItems, slaClock),
-    [orderItems, slaClock],
+    () => tableIdsWithSlaBreach(floorOrderItems, slaClock),
+    [floorOrderItems, slaClock],
   );
 
   useEffect(() => {
@@ -242,7 +260,7 @@ export function MapView({
     return { displayLabel: entries[0].displayLabel, entries };
   };
   const activateTable = (table: RestaurantTable) => {
-    if (!editMode && !assignment.activateTable(table)) onTableClick(table);
+    if (!editMode && !assignment.activateTable(table) && !planning) onTableClick(table);
   };
   const dropClass = (tableId: string) => {
     if (!assignment.selected) return "";
@@ -274,8 +292,8 @@ export function MapView({
               {translate("ready")}
             </span>
           </div>
-          {!editMode && <TableSlotAvailabilityButton language={language} />}
-          <button
+          {!editMode && !planning && <TableSlotAvailabilityButton language={language} />}
+          {!planning && <button
             type="button"
             onClick={() => setEditMode((value) => !value)}
             className={`shrink-0 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors sm:rounded-lg sm:px-3 sm:py-1.5 sm:text-sm ${
@@ -285,7 +303,7 @@ export function MapView({
             }`}
           >
             {editMode ? translate("saveLayout") : translate("editMode")}
-          </button>
+          </button>}
           {editMode && (
             <span className="hidden text-xs text-[var(--muted)] sm:inline">
               {translate("editLayoutHint")}
@@ -300,6 +318,32 @@ export function MapView({
         </div>
       </header>
 
+      {planning && planDate && (
+        <div role="status" className="flex flex-wrap items-center gap-2 border-b border-[#C9A88B]/30 bg-[#C9A88B]/12 px-3 py-2 text-sm text-[var(--foreground)] sm:px-4">
+          <CalendarDays className="h-4 w-4 shrink-0 text-[#C9A88B]" aria-hidden />
+          <span className="font-semibold">{translate("mapPlanTitle")}</span>
+          <button type="button" aria-label={translate("resPrevDay")}
+            disabled={shiftIsoDate(planDate, -1) <= venueTodayIso}
+            onClick={() => onPlanDateChange?.(shiftIsoDate(planDate, -1))}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] disabled:opacity-30">
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <span className="min-w-[8.5rem] text-center font-semibold tabular-nums text-[#C9A88B]">
+            {formatInVenueTz(venueDayRangeUtc(planDate).startIso, language === "cs" ? "cs-CZ" : language === "vi" ? "vi-VN" : "en-GB",
+              { weekday: "short", day: "numeric", month: "short", year: "numeric" })}
+          </span>
+          <button type="button" aria-label={translate("resNextDay")}
+            onClick={() => onPlanDateChange?.(shiftIsoDate(planDate, 1))}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)]">
+            <ChevronRight className="h-4 w-4" />
+          </button>
+          <span className="hidden text-xs text-[var(--muted)] lg:inline">{translate("mapPlanHint")}</span>
+          <button type="button" onClick={() => { assignment.cancel(); onPlanDateChange?.(null); }}
+            className="ml-auto inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 text-xs font-semibold">
+            <X className="h-3.5 w-3.5" />{translate("mapPlanExit")}
+          </button>
+        </div>
+      )}
       {actionError && (
         <div className="border-b border-red-200 bg-red-50 px-6 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
           {actionError}
@@ -328,10 +372,10 @@ export function MapView({
             </p>
           )}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 md:gap-4 lg:grid-cols-6">
-            {[...tables]
+            {[...floorTables]
               .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }))
               .map((table) => {
-                const tableOrderItems = orderItems.filter((item) => item.tableId === table.id);
+                const tableOrderItems = floorOrderItems.filter((item) => item.tableId === table.id);
                 return (
                   <div key={table.id} data-reservation-drop-table={table.id} className={`min-w-0 transition-[box-shadow,opacity] motion-reduce:transition-none ${dropClass(table.id)}`}>
                   <TableCard
@@ -357,12 +401,12 @@ export function MapView({
           className="relative mx-auto hidden h-full min-h-[520px] w-full bg-background xl:block"
           style={{ height: mapHeight, width: "100%" }}
         >
-          {tables.map((table) => {
+          {floorTables.map((table) => {
             const pos =
               (editMode || dragState ? positions[table.id] : displayPositions[table.id]) ??
               positions[table.id] ?? { x: table.posX, y: table.posY };
             const isDragging = dragState?.tableId === table.id;
-            const tableOrderItems = orderItems.filter((item) => item.tableId === table.id);
+            const tableOrderItems = floorOrderItems.filter((item) => item.tableId === table.id);
 
             return (
               <div
@@ -403,7 +447,8 @@ export function MapView({
           </div>
         </div>
 
-        <MapReservationTicker reservations={plannedReservations} selectedId={assignment.selectedId} busyId={assignment.busyId}
+        <MapReservationTicker key={viewDateIso} dateIso={viewDateIso} defaultExpanded={planning}
+          reservations={plannedReservations} selectedId={assignment.selectedId} busyId={assignment.busyId}
           disabled={editMode} onSelect={assignment.select} onPointerDown={assignment.start} onCollapse={assignment.cancel}
           onUnassign={assignment.unassign} unassignTargeted={assignment.targetId === UNASSIGN_DROP_TARGET} />
       </div>

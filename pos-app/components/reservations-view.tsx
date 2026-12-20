@@ -241,9 +241,11 @@ const LATE_SLA_INTERVAL_MS = 60_000;
 interface ReservationsViewProps {
   tables: RestaurantTable[];
   onRefreshTables?: () => void;
+  /** Open the floor map to assign tables for another day. */
+  onPlanOnFloor?: (dateIso: string) => void;
 }
 
-export function ReservationsView({ tables, onRefreshTables }: ReservationsViewProps) {
+export function ReservationsView({ tables, onRefreshTables, onPlanOnFloor }: ReservationsViewProps) {
   const { translate, language, currentStaffUser } = useApp();
   const { settings, saveSettings, saving: savingSettings, loading: loadingSettings, error: settingsError } = useSettings();
   const { pushNotification } = useNotifications();
@@ -917,6 +919,16 @@ export function ReservationsView({ tables, onRefreshTables }: ReservationsViewPr
                   >
                     {translate("resTodayJump")}
                   </button>
+                  {onPlanOnFloor && anchorDate > toDateInputValue(new Date()) ? (
+                    <button
+                      type="button"
+                      onClick={() => onPlanOnFloor(anchorDate)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#C9A88B]/50 bg-[#C9A88B]/15 px-3 py-1.5 text-xs font-semibold text-[#8a6a4f] transition-colors hover:bg-[#C9A88B]/25 dark:text-[#E8D5C4] sm:text-sm"
+                    >
+                      <MapPin className="h-3.5 w-3.5" aria-hidden />
+                      {translate("resPlanOnFloor")}
+                    </button>
+                  ) : null}
                 </div>
               ) : null}
 

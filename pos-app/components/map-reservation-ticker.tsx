@@ -19,12 +19,16 @@ type MapReservationTickerProps = {
   onCollapse?: () => void;
   onUnassign?: () => void;
   unassignTargeted?: boolean;
+  /** Venue date whose reservations are listed; defaults to today. */
+  dateIso?: string;
+  /** Start with the assignment cards open (floor planning for another day). */
+  defaultExpanded?: boolean;
 };
 
 /** Uses parent data; assignment controls are available only on the floor map. */
 export function MapReservationTicker(props: MapReservationTickerProps) {
   const { translate } = useApp();
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(props.defaultExpanded ?? false);
   const canExpand = Boolean(props.onSelect && props.onPointerDown);
   const action = canExpand ? <button type="button" aria-expanded={expanded}
     disabled={props.disabled || props.busyId != null}
@@ -39,12 +43,12 @@ export function MapReservationTicker(props: MapReservationTickerProps) {
 
   return canExpand && expanded
     ? <ReservationAssignmentCards {...props} headerAction={action} />
-    : <CompactReservationTicker reservations={props.reservations} action={action} />;
+    : <CompactReservationTicker reservations={props.reservations} action={action} dateIso={props.dateIso} />;
 }
 
-function ReservationAssignmentCards({ reservations, selectedId = null, busyId = null, disabled = false, onSelect, onPointerDown, onUnassign, unassignTargeted, headerAction }: MapReservationTickerProps & { headerAction?: ReactNode }) {
+function ReservationAssignmentCards({ reservations, selectedId = null, busyId = null, disabled = false, onSelect, onPointerDown, onUnassign, unassignTargeted, headerAction, dateIso }: MapReservationTickerProps & { headerAction?: ReactNode }) {
   const { translate, language } = useApp();
-  const today = todayIsoDateInVenue();
+  const today = dateIso ?? todayIsoDateInVenue();
   const rows = useMemo(() => reservations.filter((row) => row.source !== "walk_in"
     && ["pending", "confirmed", "late"].includes(row.status) && reservationOnVenueDateIso(row.reservedAt, today))
     .sort((a, b) => a.reservedAt.getTime() - b.reservedAt.getTime()), [reservations, today]);

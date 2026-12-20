@@ -53,13 +53,13 @@ function bbqBadgeClass(bbq: ReservationBbqPreference): string {
   return "bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-200";
 }
 
-export function CompactReservationTicker({ reservations, action }: { reservations: ReservationRecord[]; action?: ReactNode }) {
+export function CompactReservationTicker({ reservations, action, dateIso }: { reservations: ReservationRecord[]; action?: ReactNode; dateIso?: string }) {
   const { translate, language } = useApp();
   const { settings } = useSettings();
   const intervalMs = clampTickerSeconds(settings.mapReservationTickerSeconds) * 1000;
 
   const reduced = useReducedMotion();
-  const today = todayIsoDateInVenue();
+  const today = dateIso ?? todayIsoDateInVenue();
   const rows = useMemo(() => reservations.filter((row) => row.source !== "walk_in"
     && UPCOMING_STATUSES.includes(row.status) && reservationOnVenueDateIso(row.reservedAt, today))
     .sort((a, b) => a.reservedAt.getTime() - b.reservedAt.getTime()), [reservations, today]);

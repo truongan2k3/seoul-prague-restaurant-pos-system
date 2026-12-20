@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { Minus, Plus, Users } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import { Modal } from "@/components/modal";
 import { useApp } from "@/contexts/app-context";
+import { defaultGuestButtons } from "@/lib/guest-count-presets";
 
-const QUICK_COUNTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+const MAX_GUESTS = 30;
+const TILE = "flex h-20 w-20 items-center justify-center rounded-2xl border-2 text-3xl font-bold tabular-nums transition active:scale-95 disabled:opacity-50 sm:h-24 sm:w-24 sm:text-4xl";
 
-/** Asked when staff open a table that has no checked-in reservation. */
+/** Asked when staff open a table without a checked-in reservation. One tap on a number opens the table. */
 export function GuestCountPrompt({ tableLabel, busy, onConfirm, onClose }: {
   tableLabel: string;
   busy?: boolean;
@@ -15,39 +17,34 @@ export function GuestCountPrompt({ tableLabel, busy, onConfirm, onClose }: {
   onClose: () => void;
 }) {
   const { translate } = useApp();
-  const [count, setCount] = useState(2);
-  const clamp = (value: number) => Math.max(1, Math.min(99, value));
+  const base = defaultGuestButtons(tableLabel);
+  const [shown, setShown] = useState(base);
+  const counts = Array.from({ length: shown }, (_, index) => index + 1);
   return (
-    <Modal open onClose={onClose} title={`${tableLabel} · ${translate("guestCountTitle")}`}>
-      <p className="mb-4 text-sm text-gray-500 dark:text-gray-400">{translate("guestCountHint")}</p>
-      <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
-        {QUICK_COUNTS.map((value) => (
+    <Modal open onClose={onClose} title={`${translate("table")} ${tableLabel}`}>
+      <p className="mb-4 text-center text-lg font-semibold text-[var(--foreground)]">{translate("guestCountTitle")}</p>
+      <div className="mx-auto flex max-w-[30rem] flex-wrap justify-center gap-3">
+        {counts.map((value) => (
           <button key={value} type="button" disabled={busy} onClick={() => onConfirm(value)}
-            className={`flex min-h-14 items-center justify-center rounded-xl border-2 text-xl font-bold tabular-nums transition disabled:opacity-50 ${
-              value === count
-                ? "border-[#C9A88B] bg-[#C9A88B]/20 text-[var(--foreground)]"
-                : "border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:border-[#C9A88B]/60"}`}>
+            aria-label={`${value} ${translate("guestCountUnit")}`}
+            className={`${TILE} ${value > base ? "border-[#C9A88B]/70 bg-[#C9A88B]/15" : "border-[var(--border)] bg-[var(--card)]"} text-[var(--foreground)] hover:border-[#C9A88B]`}>
             {value}
           </button>
         ))}
+        {shown > base && (
+          <button type="button" disabled={busy} onClick={() => setShown((value) => Math.max(base, value - 1))}
+            aria-label="-1" className={`${TILE} border-dashed border-[var(--border)] text-[var(--muted)] hover:text-[var(--foreground)]`}>
+            <Minus className="h-8 w-8" />
+          </button>
+        )}
+        {shown < MAX_GUESTS && (
+          <button type="button" disabled={busy} onClick={() => setShown((value) => Math.min(MAX_GUESTS, value + 1))}
+            aria-label="+1" className={`${TILE} border-dashed border-[#C9A88B]/60 text-[#C9A88B] hover:bg-[#C9A88B]/10`}>
+            <Plus className="h-8 w-8" />
+          </button>
+        )}
       </div>
-      <div className="mt-4 flex items-center gap-2">
-        <button type="button" disabled={busy || count <= 1} onClick={() => setCount((value) => clamp(value - 1))}
-          aria-label="-1" className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-[var(--border)] disabled:opacity-40">
-          <Minus className="h-5 w-5" />
-        </button>
-        <input type="number" inputMode="numeric" min={1} max={99} value={count}
-          onChange={(event) => setCount(clamp(Number(event.target.value) || 1))}
-          className="pos-input h-12 w-20 text-center text-lg font-bold tabular-nums" />
-        <button type="button" disabled={busy || count >= 99} onClick={() => setCount((value) => clamp(value + 1))}
-          aria-label="+1" className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-[var(--border)] disabled:opacity-40">
-          <Plus className="h-5 w-5" />
-        </button>
-        <button type="button" disabled={busy} onClick={() => onConfirm(count)}
-          className="ml-auto inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#8B1E2D] px-5 text-sm font-semibold text-white disabled:opacity-50">
-          <Users className="h-4 w-4" />{translate("guestCountConfirm")} · {count}
-        </button>
-      </div>
+      <p className="mt-4 text-center text-xs text-[var(--muted)]">{translate("guestCountHint")}</p>
     </Modal>
   );
 }

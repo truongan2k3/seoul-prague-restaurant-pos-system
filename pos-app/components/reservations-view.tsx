@@ -1464,11 +1464,6 @@ export function ReservationsView({ tables, onRefreshTables, onPlanOnFloor }: Res
             language={language}
             disabled={busyId===assignTarget?.id}
           />
-          {assignOccupied ? (
-            <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
-              {translate("tableOccupiedWarning")}
-            </p>
-          ) : null}
           {assignConflict && assignTarget && assignConflict.reservationId === assignTarget.id && assignConflict.tableId === assignTableIds[0] && <div role="alert" className="space-y-2 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-3 text-sm text-amber-800 dark:text-amber-100">
             <p>{assignConflict.reason}</p><p className="text-xs opacity-75">{translate("assignOverrideHint")}</p>
             <button type="button" disabled={busyId === assignTarget?.id} onClick={() => void handleAssign(true)} className="min-h-10 rounded-lg bg-amber-300 px-4 py-2 font-semibold text-zinc-950 disabled:opacity-40">{translate("assignOverrideContinue")}</button>

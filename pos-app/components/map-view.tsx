@@ -264,11 +264,12 @@ export function MapView({
   };
   const dropClass = (tableId: string) => {
     if (!assignment.selected) return "";
-    if (assignment.targetId === tableId) return assignment.eligibleIds.has(tableId)
+    // Any table can take a reservation; warnings are only shown at check-in.
+    return assignment.targetId === tableId
       ? "rounded-2xl ring-2 ring-emerald-300 shadow-[0_0_24px_rgba(110,231,183,0.25)]"
-      : "rounded-2xl ring-2 ring-rose-400";
-    return assignment.eligibleIds.has(tableId) ? "rounded-2xl ring-1 ring-emerald-300/50" : "opacity-45";
+      : "rounded-2xl ring-1 ring-emerald-300/40";
   };
+
 
   return (
     <FloorTableIndicatorProvider active={tables.some(table => table.status !== "empty")}>

@@ -1,5 +1,6 @@
 "use client";
 
+import { TableGuestBadge } from "@/components/table-guest-badge";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronRight, CreditCard, Gift, LoaderCircle, MessageSquare, Minus, Plus, Save, Search, Send, X } from "lucide-react";
 import { CancelReasonModal } from "@/components/cancel-reason-modal";
@@ -1747,6 +1748,7 @@ export function NewOrderModal({
           <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100">
             {translate("table")} {tableLabel}
           </h3>
+          <TableGuestBadge tableId={table?.id ?? tableId} fallbackGuests={table?.guestCount} />
           {isPaid && (
             <span className="mt-1 inline-flex rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
               {translate("paidBadge")}

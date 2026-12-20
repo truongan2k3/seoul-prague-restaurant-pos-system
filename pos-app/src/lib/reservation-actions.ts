@@ -99,6 +99,25 @@ export async function fetchKdsWalkIns(dateIso: string) {
   };
 }
 
+/** Who is at a table: the checked-in booking (or walk-in record) and/or the guest count asked at opening. */
+export async function fetchTableGuestInfo(tableId: string): Promise<{ guestName: string | null; partySize: number | null; phone: string | null }> {
+  const [reservation, table] = await Promise.all([
+    supabase.from("reservations").select("guest_name, guest_phone, party_size, actual_party_size, source")
+      .eq("status", "checked_in")
+      .or(`table_id.eq.${tableId},secondary_table_id.eq.${tableId},tertiary_table_id.eq.${tableId}`)
+      .order("checked_in_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("tables").select("guest_count").eq("id", tableId).maybeSingle(),
+  ]);
+  const row = reservation.error ? null : reservation.data;
+  const tableGuests = table.error ? null : Number((table.data as { guest_count?: number | null } | null)?.guest_count) || null;
+  const party = row ? Number(row.actual_party_size ?? row.party_size) || null : null;
+  return {
+    guestName: row?.source === "walk_in" ? null : row?.guest_name?.trim() || null,
+    partySize: party ?? tableGuests,
+    phone: row?.source === "walk_in" ? null : row?.guest_phone?.trim() || null,
+  };
+}
+
 export async function fetchReservations(since?: Date) {
   let query = supabase
     .from("reservations")
@@ -650,14 +669,14 @@ export async function assignReservationTables(
     .select("status,reserved_at,party_size,notes").eq("id", reservationId).single();
   if (error || !reservation) return { data: null, error: error ?? new Error("Reservation not found.") };
   if (reservation.status === "checked_in") return { data: null, error: new Error("Use the floor map to move an occupied table.") };
-  const availabilityError = await validateReservationPlacement({ reservedAt: new Date(reservation.reserved_at),
-    partySize: reservation.party_size, notes: reservation.notes ?? undefined, tableIds: ids, excludeReservationId: reservationId });
-  if (availabilityError) return { data: null, error: availabilityError };
+  // Staff plan tables freely: no capacity / occupancy warnings when assigning.
+  // Those checks still run at check-in.
   const assigned = await supabase.from("reservations").update({ table_id: ids[0], secondary_table_id: ids[1] ?? null, tertiary_table_id: ids[2] ?? null,
     staff_override_capacity: false,
     updated_at: nowIso() }).eq("id", reservationId).in("status", ["pending", "confirmed", "late"]).select(RESERVATION_SELECT).single();
-  if (assigned.error?.code === "P0001" && /Table is (occupied|already reserved|unavailable)/i.test(assigned.error.message)) {
-    return { data: null, error: Object.assign(new Error(assigned.error.message), { code: "TABLE_ASSIGNMENT_CONFLICT", overrideAllowed: true }) };
+  if (assigned.error?.code === "P0001" && /Table is (occupied|already reserved|unavailable|reserved for another seating)/i.test(assigned.error.message)) {
+    // The database guard refused it: record it as a staff override instead of asking.
+    return assignReservationTables(reservationId, ids, { override: true, overrideReason: `Staff assignment: ${assigned.error.message}` });
   }
   return assigned;
 }

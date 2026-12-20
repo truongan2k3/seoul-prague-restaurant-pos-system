@@ -118,18 +118,34 @@ export async function fetchTableGuestInfo(tableId: string): Promise<{ guestName:
   };
 }
 
-export async function fetchReservations(since?: Date) {
+/** Supabase caps each response (max rows, usually 1000), so page through. */
+const RESERVATION_PAGE_SIZE = 1000;
+const RESERVATION_MAX_ROWS = 20000;
+
+function reservationPageQuery(from: number, since?: Date) {
   let query = supabase
     .from("reservations")
     .select(RESERVATION_SELECT)
     .order("reserved_at", { ascending: true })
-    .limit(5000);
-
-  if (since) {
-    query = query.gte("reserved_at", since.toISOString());
-  }
-
+    .order("id", { ascending: true })
+    .range(from, from + RESERVATION_PAGE_SIZE - 1);
+  if (since) query = query.gte("reserved_at", since.toISOString());
   return query;
+}
+
+type ReservationPageRow = NonNullable<Awaited<ReturnType<typeof reservationPageQuery>>["data"]>[number];
+
+export async function fetchReservations(since?: Date) {
+  const rows: ReservationPageRow[] = [];
+  // A short page means the end; day-scoped callers (floor map, CFD) stay at one request.
+  while (rows.length < RESERVATION_MAX_ROWS) {
+    const { data, error } = await reservationPageQuery(rows.length, since);
+    if (error) return { data: null, error };
+    const page = data ?? [];
+    rows.push(...page);
+    if (page.length < RESERVATION_PAGE_SIZE) break;
+  }
+  return { data: rows, error: null };
 }
 
 async function validateReservationPlacement(input: { reservedAt: Date; partySize: number; tableId?: string | null; tableIds?: string[]; notes?: string; excludeReservationId?: string }) {

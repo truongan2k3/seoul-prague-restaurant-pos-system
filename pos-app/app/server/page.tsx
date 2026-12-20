@@ -9,6 +9,10 @@ import { useApp } from "@/contexts/app-context";
 import { useReceiptPrint } from "@/contexts/receipt-print-context";
 import { useSettings } from "@/contexts/settings-context";
 import { NewOrderModal } from "@/components/new-order-modal";
+import { GuestCountPrompt } from "@/components/guest-count-prompt";
+import { DeliveryPlatformPicker } from "@/components/delivery-platform-picker";
+import { isDeliveryPlatformTable, labelForDeliveryPlatform, type DeliveryPlatform } from "@/lib/delivery-platform";
+import { inferServiceChannel } from "@/lib/tax-summary";
 import { PrintFailedListener } from "@/components/print-failed-listener";
 import { LanguageSelector } from "@/components/language-selector";
 import { GeneralKitchenMessageButton } from "@/components/general-kitchen-message-button";
@@ -28,12 +32,13 @@ import {
   subscribeToCategoryChanges,
   subscribeToMenuChanges,
   type SupabaseOrderItemRow,
+  updateTableMetadata,
 } from "@/src/lib/supabase-data";
 import { shouldPrintKitchenOnSend, applyFulfillmentModeToNewOrders } from "@/lib/kitchen-fulfillment-mode";
 import { reportPrintFailed } from "@/lib/print-failed-alert";
 import { isKitchenMessageOrder } from "@/lib/kitchen-message-order";
 import { isBillOnlyOrderLine } from "@/lib/menu-item-dispatch";
-import { appendOrdersToTable, occupyTable } from "@/src/lib/table-actions";
+import { appendOrdersToTable, occupyTable, writeTableGuestCount } from "@/src/lib/table-actions";
 
 type OrderModalState = {
   table: RestaurantTable;
@@ -50,6 +55,11 @@ function ServerApp() {
   const [orderItems, setOrderItems] = useState<OrderItem[]>([]);
   const [orderModal, setOrderModal] = useState<OrderModalState>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [guestPromptTable, setGuestPromptTable] = useState<RestaurantTable | null>(null);
+  const [guestSaving, setGuestSaving] = useState(false);
+  const [platformPickTable, setPlatformPickTable] = useState<RestaurantTable | null>(null);
+  const [platformSaving, setPlatformSaving] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const actionLockRef = useRef(false);
   const realtimeOpts = { debounceMs: POS_EGRESS.REALTIME_DEBOUNCE_MS };
 
@@ -103,7 +113,7 @@ function ServerApp() {
 
   useSessionHealth({
     onRefresh: () => void reloadAll(),
-    isBusy: () => orderModal != null || isSaving,
+    isBusy: () => orderModal != null || guestPromptTable != null || platformPickTable != null || isSaving,
   });
 
   useEffect(() => {
@@ -117,10 +127,48 @@ function ServerApp() {
     );
 
   const handleTableClick = (table: RestaurantTable) => {
+    setActionError(null);
+    if (table.status === "empty" && isDeliveryPlatformTable(table.label)) {
+      setPlatformPickTable(table);
+      return;
+    }
+    if (table.status === "empty" && inferServiceChannel(table.label) === "dine_in") {
+      setGuestPromptTable(table);
+      return;
+    }
     setOrderModal({
       table,
       mode: table.status === "empty" ? "new" : "append",
     });
+  };
+
+  const confirmGuestCount = async (count: number) => {
+    const table = guestPromptTable;
+    if (!table) return;
+    setGuestSaving(true);
+    const { error } = await writeTableGuestCount(table.id, count);
+    setGuestSaving(false);
+    if (error) { setActionError(error.message); return; }
+    const next = { ...table, guestCount: count };
+    setTables((prev) => prev.map((row) => (row.id === table.id ? { ...row, guestCount: count } : row)));
+    setGuestPromptTable(null);
+    setOrderModal({ table: next, mode: "new" });
+  };
+
+  const pickDeliveryPlatform = async (platform: DeliveryPlatform) => {
+    const table = platformPickTable;
+    if (!table) return;
+    const nextLabel = labelForDeliveryPlatform(table.label, platform);
+    if (nextLabel !== table.label) {
+      setPlatformSaving(true);
+      const { error } = await updateTableMetadata(table.id, { label: nextLabel });
+      setPlatformSaving(false);
+      if (error) { setActionError(error.message); return; }
+      setTables((prev) => prev.map((row) => (row.id === table.id ? { ...row, label: nextLabel } : row)));
+      logAction("delivery platform", `${table.label} → ${nextLabel}`);
+    }
+    setPlatformPickTable(null);
+    setOrderModal({ table: { ...table, label: nextLabel }, mode: "new" });
   };
 
   const handleSend = async (orders: OrderItem[]) => {
@@ -207,6 +255,11 @@ function ServerApp() {
           />
         </div>
       </header>
+      {actionError && (
+        <p className="mx-3 mt-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+          {actionError}
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-3 p-3 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 md:gap-4 lg:grid-cols-6">
         {tables.map((table) => (
           <button
@@ -224,6 +277,9 @@ function ServerApp() {
             <span className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">{table.label}</span>
             <p className="mt-1 text-xs capitalize text-zinc-600 dark:text-zinc-400">
               {translate(table.status === "empty" ? "empty" : table.status)}
+              {table.status !== "empty" && table.guestCount != null && table.guestCount > 0 && (
+                <span className="normal-case"> · {table.guestCount} {translate("guestCountUnit")}</span>
+              )}
             </p>
             {table.status !== "empty" && floorItemsForTable(table.id).length > 0 && (
               <p className="mt-1 text-[10px] text-zinc-500 dark:text-zinc-400">
@@ -233,6 +289,22 @@ function ServerApp() {
           </button>
         ))}
       </div>
+      {guestPromptTable && (
+        <GuestCountPrompt
+          tableLabel={guestPromptTable.label}
+          busy={guestSaving}
+          onConfirm={(count) => void confirmGuestCount(count)}
+          onClose={() => setGuestPromptTable(null)}
+        />
+      )}
+      {platformPickTable && (
+        <DeliveryPlatformPicker
+          tableLabel={platformPickTable.label}
+          busy={platformSaving}
+          onPick={(platform) => void pickDeliveryPlatform(platform)}
+          onClose={() => setPlatformPickTable(null)}
+        />
+      )}
       {orderModal && (
         <NewOrderModal
           open

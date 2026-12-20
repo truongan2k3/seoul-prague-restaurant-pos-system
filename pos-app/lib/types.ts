@@ -515,6 +515,8 @@ export interface RestaurantTable {
   posY: number;
   occupiedAt?: Date;
   availabilityBlocked?: boolean;
+  /** Guests for a table opened without a reservation check-in. */
+  guestCount?: number;
   itemTransferVersion?: number;
   orders?: OrderItem[];
 }

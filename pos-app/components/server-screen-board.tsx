@@ -647,7 +647,8 @@ export function ServerScreenBoard({ station }: ServerScreenBoardProps) {
   }, [station, reloadStationItems]);
 
   // Kitchen only: upcoming bookings and guests served today.
-  const daySummary = useKdsDaySummary(station === "kitchen");
+  const floorVersion = useMemo(() => tables.map((table) => `${table.id}:${table.status}:${table.guestCount ?? ""}`).join("|"), [tables]);
+  const daySummary = useKdsDaySummary(station === "kitchen", floorVersion);
 
   const tableLabelById = useMemo(() => {
     const map = new Map<string, string>();

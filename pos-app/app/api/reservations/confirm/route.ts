@@ -8,6 +8,7 @@ import {
 import {
   confirmReservationServer,
   patchReservationEmailStatus,
+  readConfirmEmailMessage,
   readPendingGuestMessage,
   writePendingGuestMessage,
 } from "@/src/lib/reservation-guest-server";
@@ -40,7 +41,8 @@ export async function POST(request: Request) {
 
   let emailSent = false;
   let emailError: string | null = null;
-  const pendingMessage = await readPendingGuestMessage(id);
+  const [pendingMessage, settingsMessage] = await Promise.all([readPendingGuestMessage(id), readConfirmEmailMessage()]);
+  const staffNote = [settingsMessage, pendingMessage].filter(Boolean).join("\n\n") || undefined;
   if (data.guestEmail) {
     // Re-confirming a guest change → guest gets the "Reservation updated" email.
     const emailResult = await sendReservationEmail(reconfirm ? "updated" : "confirmed", {
@@ -52,7 +54,7 @@ export async function POST(request: Request) {
       manageUrl: buildManageUrl(data.manageToken),
       notes: data.notes ?? undefined,
       status: data.status,
-      staffNote: pendingMessage ?? undefined,
+      staffNote,
     });
     emailSent = emailResult.sent;
     emailError = emailResult.error ?? null;

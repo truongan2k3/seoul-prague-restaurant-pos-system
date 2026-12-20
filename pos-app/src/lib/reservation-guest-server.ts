@@ -582,6 +582,18 @@ export async function patchReservationEmailStatus(
   }
 }
 
+/** Settings message added to every confirmation email (null when off or empty). */
+export async function readConfirmEmailMessage(): Promise<string | null> {
+  try {
+    const { data, error } = await createSupabaseAdmin().from("settings").select("reservation_guest_texts").limit(1).maybeSingle();
+    if (error) return null;
+    const config = parseReservationGuestTexts((data as { reservation_guest_texts?: unknown } | null)?.reservation_guest_texts).confirmEmail;
+    return config.enabled && config.message.trim() ? config.message.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Staff message waiting for a pending reservation; emailed when staff confirm. */
 export async function readPendingGuestMessage(reservationId: string): Promise<string | null> {
   try {

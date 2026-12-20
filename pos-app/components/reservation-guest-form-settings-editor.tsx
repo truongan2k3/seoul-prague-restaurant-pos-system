@@ -62,7 +62,7 @@ export function ReservationGuestFormSettingsEditor({
   translate,
 }: Props) {
   const updateGuestText = (
-    key: keyof ReservationGuestTexts,
+    key: Exclude<keyof ReservationGuestTexts, "confirmEmail">,
     lang: GuestReservationLang,
     value: string,
   ) => {
@@ -202,6 +202,46 @@ export function ReservationGuestFormSettingsEditor({
             </div>
           ))}
         </div>
+      </section>
+
+      <section className="rounded-xl border border-gray-200 p-4 dark:border-gray-700">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+              {translate("settingsResConfirmMessage")}
+            </h3>
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              {translate("settingsResConfirmMessageHint")}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={guestTexts.confirmEmail.enabled}
+            aria-label={translate("settingsResConfirmMessage")}
+            onClick={() => onGuestTextsChange({
+              ...guestTexts,
+              confirmEmail: { ...guestTexts.confirmEmail, enabled: !guestTexts.confirmEmail.enabled },
+            })}
+            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${guestTexts.confirmEmail.enabled ? "bg-emerald-500" : "bg-gray-300 dark:bg-gray-600"}`}
+          >
+            <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${guestTexts.confirmEmail.enabled ? "translate-x-6" : "translate-x-1"}`} />
+          </button>
+        </div>
+        <textarea
+          rows={4}
+          maxLength={1000}
+          value={guestTexts.confirmEmail.message}
+          onChange={(event) => onGuestTextsChange({
+            ...guestTexts,
+            confirmEmail: { ...guestTexts.confirmEmail, message: event.target.value },
+          })}
+          placeholder={translate("settingsResConfirmMessagePlaceholder")}
+          className={`pos-input mt-3 min-h-[96px] max-h-[45vh] resize-y [field-sizing:content] ${guestTexts.confirmEmail.enabled ? "" : "opacity-60"}`}
+        />
+        <p className="mt-1 text-right text-xs tabular-nums text-gray-500 dark:text-gray-400">
+          {guestTexts.confirmEmail.message.length}/1000
+        </p>
       </section>
 
       <section>

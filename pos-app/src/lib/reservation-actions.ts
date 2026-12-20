@@ -81,6 +81,24 @@ export async function fetchKdsDayReservations(dateIso: string) {
     .limit(1000);
 }
 
+/** Walk-in guests for the KDS: today's sales without a reservation + seated tables. */
+export async function fetchKdsWalkIns(dateIso: string) {
+  const { startIso, endExclusiveIso } = venueDayRangeUtc(dateIso);
+  const [sales, tables] = await Promise.all([
+    supabase.from("sales").select("id, table_id, seated_at, party_size")
+      .is("reservation_id", null).is("deleted_at", null).not("party_size", "is", null)
+      .gte("closed_at", startIso).lt("closed_at", endExclusiveIso).limit(2000),
+    supabase.from("tables").select("id, status, occupied_at, guest_count").neq("status", "empty"),
+  ]);
+  return {
+    sales: sales.error ? [] : (sales.data ?? []).map((row) => ({ id: String(row.id), tableId: row.table_id ?? null,
+      seatedAt: row.seated_at ?? null, partySize: row.party_size == null ? null : Number(row.party_size) })),
+    // Missing guest_count column (SQL not run yet) → no seated walk-ins.
+    seated: tables.error ? [] : (tables.data ?? []).map((row) => ({ tableId: String(row.id),
+      occupiedAt: row.occupied_at ?? null, guestCount: row.guest_count == null ? null : Number(row.guest_count) })),
+  };
+}
+
 export async function fetchReservations(since?: Date) {
   let query = supabase
     .from("reservations")

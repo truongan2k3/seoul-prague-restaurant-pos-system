@@ -73,6 +73,7 @@ export interface SupabaseTableRow {
   pos_y?: number | null;
   occupied_at: string | null;
   availability_blocked?: boolean;
+  guest_count?: number | null;
   item_transfer_version?: number;
   orders?: OrderItem[] | null;
 }
@@ -193,6 +194,7 @@ export function mapTableRow(row: SupabaseTableRow): RestaurantTable {
     posY: row.pos_y ?? fallback.y,
     occupiedAt: row.occupied_at ? new Date(row.occupied_at) : undefined,
     availabilityBlocked: row.availability_blocked,
+    guestCount: row.guest_count ?? undefined,
     itemTransferVersion: row.item_transfer_version,
     orders: row.orders ?? undefined,
   };

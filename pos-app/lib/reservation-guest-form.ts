@@ -30,7 +30,22 @@ export type ReservationGuestTexts = {
   /** Shown above the GDPR consent and in guest emails. */
   holdPolicy: LocalizedGuestText;
   gdprConsent: LocalizedGuestText;
+  /** Optional message added to every confirmation email when enabled. */
+  confirmEmail: ReservationConfirmEmailMessage;
 };
+
+export type ReservationConfirmEmailMessage = { enabled: boolean; message: string };
+
+export const DEFAULT_RESERVATION_CONFIRM_EMAIL: ReservationConfirmEmailMessage = { enabled: false, message: "" };
+
+export function parseReservationConfirmEmail(value: unknown): ReservationConfirmEmailMessage {
+  if (!value || typeof value !== "object") return { ...DEFAULT_RESERVATION_CONFIRM_EMAIL };
+  const row = value as Record<string, unknown>;
+  return {
+    enabled: row.enabled === true,
+    message: typeof row.message === "string" ? row.message.slice(0, 1000) : "",
+  };
+}
 
 export type ReservationGuestFormConfig = {
   requiredFields: ReservationRequiredFields;
@@ -183,6 +198,7 @@ export const DEFAULT_RESERVATION_GUEST_TEXTS: ReservationGuestTexts = {
     de: "Mit dem Absenden stimme ich zu, dass das Restaurant meine personenbezogenen Daten zur Vorbereitung und Verwaltung meiner Reservierung verarbeiten darf.",
     ko: "예약을 제출함으로써, 제공한 개인정보를 예약 준비 및 관리 목적으로 처리하는 것에 동의합니다.",
   },
+  confirmEmail: { enabled: false, message: "" },
 };
 
 export function parseReservationRequiredFields(value: unknown): ReservationRequiredFields {
@@ -242,6 +258,7 @@ export function parseReservationGuestTexts(value: unknown): ReservationGuestText
       successManageLink: { ...DEFAULT_RESERVATION_GUEST_TEXTS.successManageLink },
       holdPolicy: { ...DEFAULT_RESERVATION_GUEST_TEXTS.holdPolicy },
       gdprConsent: { ...DEFAULT_RESERVATION_GUEST_TEXTS.gdprConsent },
+      confirmEmail: { ...DEFAULT_RESERVATION_CONFIRM_EMAIL },
     };
   }
   const row = value as Record<string, unknown>;
@@ -259,6 +276,7 @@ export function parseReservationGuestTexts(value: unknown): ReservationGuestText
     ),
     holdPolicy: parseLocalizedText(row.holdPolicy, DEFAULT_RESERVATION_GUEST_TEXTS.holdPolicy),
     gdprConsent: parseLocalizedText(row.gdprConsent, DEFAULT_RESERVATION_GUEST_TEXTS.gdprConsent),
+    confirmEmail: parseReservationConfirmEmail(row.confirmEmail),
   };
 }
 

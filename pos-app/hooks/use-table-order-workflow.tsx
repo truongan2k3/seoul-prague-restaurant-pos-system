@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ItemTransferModal } from "@/components/item-transfer-modal";
 import { ChangeTableModal } from "@/components/change-table-modal";
 import { DeliveryPlatformPicker } from "@/components/delivery-platform-picker";
+import { GuestCountPrompt } from "@/components/guest-count-prompt";
 import { isDeliveryPlatformTable, labelForDeliveryPlatform, type DeliveryPlatform } from "@/lib/delivery-platform";
 import { NewOrderModal } from "@/components/new-order-modal";
 import { PaymentModal } from "@/components/payment-modal";
@@ -33,7 +34,9 @@ import {
   occupyTable,
   transferTable,
   updateTableOrders,
+  writeTableGuestCount,
 } from "@/src/lib/table-actions";
+import { inferServiceChannel } from "@/lib/tax-summary";
 import { mapTableRow, updateTableMetadata } from "@/src/lib/supabase-data";
 import { fetchReceiptGuest } from "@/src/lib/receipt-guest";
 
@@ -233,11 +236,33 @@ export function useTableOrderWorkflow({
     openNewOrder(table.id, "new");
   };
 
+  const [guestPromptTableId, setGuestPromptTableId] = useState<string | null>(null);
+  const [guestSaving, setGuestSaving] = useState(false);
+
+  /** Walk-in table: remember the guest count, then start the order. */
+  const confirmGuestCount = async (count: number) => {
+    const tableId = guestPromptTableId;
+    if (!tableId) return;
+    setGuestSaving(true);
+    const { error } = await writeTableGuestCount(tableId, count);
+    setGuestSaving(false);
+    if (error) { setActionError(error.message); return; }
+    setTables((prev) => prev.map((row) => (row.id === tableId ? { ...row, guestCount: count } : row)));
+    setGuestPromptTableId(null);
+    openNewOrder(tableId, "new");
+  };
+
   /** Empty → new order; occupied → split menu + current bill (Send / Checkout). */
   const handleTableClick = (table: RestaurantTable) => {
     if (table.status === "empty" && isDeliveryPlatformTable(table.label)) {
       setActionError(null);
       setPlatformPickTableId(table.id);
+      return;
+    }
+    if (table.status === "empty" && inferServiceChannel(table.label) === "dine_in") {
+      // Checked-in reservations already seat the table, so an empty table is a walk-in.
+      setActionError(null);
+      setGuestPromptTableId(table.id);
       return;
     }
     if (table.status === "empty") {
@@ -707,8 +732,17 @@ export function useTableOrderWorkflow({
     );
 
   const platformPickTable = platformPickTableId ? tables.find((table) => table.id === platformPickTableId) : undefined;
+  const guestPromptTable = guestPromptTableId ? tables.find((table) => table.id === guestPromptTableId) : undefined;
   const modals = (
     <>
+      {guestPromptTable && (
+        <GuestCountPrompt
+          tableLabel={guestPromptTable.label}
+          busy={guestSaving}
+          onConfirm={(count) => void confirmGuestCount(count)}
+          onClose={() => setGuestPromptTableId(null)}
+        />
+      )}
       {platformPickTable && (
         <DeliveryPlatformPicker
           tableLabel={platformPickTable.label}

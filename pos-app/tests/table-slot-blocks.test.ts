@@ -58,3 +58,23 @@ test("KDS header counts upcoming bookings and guests served today", () => {
   ], date);
   assert.deepEqual(summary, { upcomingTables: 4, upcomingGuests: 16, servedGuests: 10 });
 });
+
+test("KDS served guests include walk-ins once per visit", () => {
+  const checkedIn = [{ status: "checked_in" as const, partySize: 6, reservedAt: new Date("2030-06-14T09:00:00Z"), checkedInAt: new Date("2030-06-14T09:00:00Z"), tableId: "t9" }];
+  const summary = summarizeKdsDay(checkedIn, date, {
+    sales: [
+      // one walk-in visit paid in two split bills
+      { id: "s1", tableId: "t1", seatedAt: "2030-06-14T10:00:00Z", partySize: 4 },
+      { id: "s2", tableId: "t1", seatedAt: "2030-06-14T10:00:00Z", partySize: 4 },
+      { id: "s3", tableId: "t2", seatedAt: "2030-06-14T11:00:00Z", partySize: 3 },
+    ],
+    seated: [
+      { tableId: "t3", occupiedAt: "2030-06-14T12:00:00Z", guestCount: 5 },
+      // still open after a partial split payment: already counted from sales
+      { tableId: "t2", occupiedAt: "2030-06-14T11:00:00Z", guestCount: 3 },
+      // checked-in reservation table: counted from the reservation instead
+      { tableId: "t9", occupiedAt: "2030-06-14T09:00:00Z", guestCount: 2 },
+    ],
+  });
+  assert.equal(summary.servedGuests, 6 + 4 + 3 + 5);
+});

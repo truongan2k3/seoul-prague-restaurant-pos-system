@@ -911,6 +911,7 @@ export async function clearTable(tableId: string) {
 
   await supabase.from("order_items").delete().eq("table_id", tableId);
   await clearTableActivityLogs(tableId);
+  await writeTableGuestCount(tableId, null);
 
   return supabase
     .from("tables")
@@ -975,6 +976,21 @@ async function settlePaidTable(tableId: string) {
   return clearTable(tableId);
 }
 
+/** Guests at a table opened without a check-in. Tolerates a missing column
+ * (SQL patch not run yet) so floor actions never fail because of it. */
+export async function writeTableGuestCount(tableId: string, count: number | null) {
+  const value = count && count > 0 ? Math.min(99, Math.round(count)) : null;
+  const { error } = await supabase.from("tables").update({ guest_count: value }).eq("id", tableId);
+  return { error: error && !/guest_count/i.test(error.message) ? error : null, saved: !error };
+}
+
+async function readTableGuestCount(tableId: string): Promise<number | null> {
+  const { data, error } = await supabase.from("tables").select("guest_count").eq("id", tableId).maybeSingle();
+  if (error) return null;
+  const value = Number((data as { guest_count?: number | null } | null)?.guest_count);
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
 async function fetchCheckoutVisit(tableId: string) {
   const result = await supabase.from("tables").select("occupied_at,item_transfer_version").eq("id", tableId).maybeSingle();
   if (result.error && /item_transfer_version/i.test(result.error.message) && /column|schema cache/i.test(result.error.message)) {
@@ -1015,9 +1031,10 @@ export async function checkoutTable(
           grandTotal: Number(payment.grandTotal.toFixed(2)),
         };
 
-  const [{ data: activeReservationRow, error: reservationError }, { data: tableRow, error: tableError }] = await Promise.all([
+  const [{ data: activeReservationRow, error: reservationError }, { data: tableRow, error: tableError }, tableGuestCount] = await Promise.all([
     findActiveReservationForTable(tableId),
     fetchCheckoutVisit(tableId),
+    readTableGuestCount(tableId),
   ]);
   if (reservationError || tableError) return { data: null, error: reservationError ?? tableError };
   const activeReservation = activeReservationRow ? mapReservationRow(activeReservationRow) : null;
@@ -1072,7 +1089,7 @@ export async function checkoutTable(
     reservation_id: activeReservation?.id ?? null,
     guest_name: activeReservation?.guestName ?? null,
     guest_phone: activeReservation?.guestPhone ?? null,
-    party_size: activeReservation?.actualPartySize ?? activeReservation?.partySize ?? null,
+    party_size: activeReservation?.actualPartySize ?? activeReservation?.partySize ?? tableGuestCount ?? null,
     visit_source: activeReservation?.source ?? null,
     service_channel: inferServiceChannel(tableLabel),
     seated_at: seatedAt,
@@ -1207,6 +1224,8 @@ export async function transferTable(fromId: string, toId: string) {
     .eq("id", toId);
 
   if (updateError) return { error: updateError };
+  const movedGuests = Number((fromTable as { guest_count?: number | null }).guest_count) || null;
+  if (movedGuests) await writeTableGuestCount(toId, movedGuests);
 
   const cleared = await clearTable(fromId);
   await syncTableOrdersFromDb(toId);
@@ -1246,6 +1265,9 @@ export async function mergeTables(sourceIds: string[], targetId: string) {
           occupied_at: target?.occupied_at ?? source.occupied_at,
         })
         .eq("id", targetId);
+      const guests = (Number((target as { guest_count?: number | null } | null)?.guest_count) || 0)
+        + (Number((source as { guest_count?: number | null }).guest_count) || 0);
+      if (guests > 0) await writeTableGuestCount(targetId, guests);
     }
 
     await clearTable(sourceId);

@@ -362,7 +362,15 @@ export async function updateReservationDetails(
   }
 
   const status = existing.status as ReservationStatus;
-  if (status !== "checked_in") {
+  const existingTableIds = normalizeReservationTableIds([existing.table_id, existing.secondary_table_id, existing.tertiary_table_id]);
+  const nextTableIds = input.tableId === undefined ? existingTableIds
+    : normalizeReservationTableIds([input.tableId, input.secondaryTableId, input.tertiaryTableId]);
+  // Only re-check seating when the time, party size or tables change, so name,
+  // phone, email and note edits save even when the day is fully booked.
+  const seatingChanged = new Date(existing.reserved_at).getTime() !== input.reservedAt.getTime()
+    || existing.party_size !== Math.max(1, input.partySize)
+    || existingTableIds.join("|") !== nextTableIds.join("|");
+  if (status !== "checked_in" && seatingChanged) {
     const availabilityError = await validateReservationPlacement({ ...input,
       tableIds: normalizeReservationTableIds(input.tableId === undefined
         ? [existing.table_id, existing.secondary_table_id, existing.tertiary_table_id]

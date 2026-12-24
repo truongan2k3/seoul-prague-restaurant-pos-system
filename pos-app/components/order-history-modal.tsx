@@ -16,7 +16,7 @@ import { formatCzk } from "@/lib/currency";
 import {
   formatHistoryActivityLine,
   historyActivityLogLabelKey,
-  isHistoryAlertAction,
+  historyAlertEntries,
   saleHasHistoryAlert,
   salePriceOverrides,
 } from "@/lib/order-activity";
@@ -177,9 +177,7 @@ export function OrderHistoryModal({
     }, { force: true });
   };
 
-  const alertEntries = (sale.activityLog ?? []).filter((entry) =>
-    isHistoryAlertAction(entry.action),
-  );
+  const alertEntries = historyAlertEntries(sale);
 
   return (
     <ModalOverlay

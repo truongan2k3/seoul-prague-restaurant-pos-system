@@ -41,3 +41,22 @@ test("history flags items sold below their original price", () => {
   assert.equal(saleHasHistoryAlert({ activityLog: [], items }), true);
   assert.equal(saleHasHistoryAlert({ activityLog: [], items: [items[1]] }), false);
 });
+
+test("equal split shares and cancelled table messages do not raise the history warning", () => {
+  const items = [
+    { name: "Seoul Sunset", quantity: 1, price: 109.5, modifiers: { originalUnitPrice: 219 } },
+    { name: "Kimchi Hotpot", quantity: 1, price: 340, modifiers: { originalUnitPrice: 680 } },
+  ] as OrderItem[];
+  assert.equal(saleHasHistoryAlert({ activityLog: [], items, splitMode: "equal", splitCount: 2 }), false);
+  assert.equal(saleHasHistoryAlert({ activityLog: [], items, splitMode: "total", splitCount: 1 }), true);
+  // A real discount on top of an equal split is still flagged.
+  const discounted = [{ name: "Wagyu", quantity: 1, price: 300, modifiers: { originalUnitPrice: 1398 } }] as OrderItem[];
+  assert.equal(saleHasHistoryAlert({ activityLog: [], items: discounted, splitMode: "equal", splitCount: 2 }), true);
+
+  const log = (itemName: string, meta: Record<string, unknown> = {}) => ({
+    id: itemName, orderId: "", itemName, action: "removed_from_order", staffName: "Adam", createdAt: new Date(), meta,
+  });
+  assert.equal(saleHasHistoryAlert({ activityLog: [log("优先考虑这张表。他们需要在21:00之前离开")], items: [] }), false);
+  assert.equal(saleHasHistoryAlert({ activityLog: [log("Mango", { nonBillable: true })], items: [] }), false);
+  assert.equal(saleHasHistoryAlert({ activityLog: [log("Mango")], items: [] }), true);
+});

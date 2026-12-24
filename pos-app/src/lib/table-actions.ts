@@ -36,6 +36,8 @@ type ActivityItemRow = {
   status: string | null;
   quantity: number | null;
   price: number | null;
+  modifiers?: OrderItem["modifiers"] | null;
+  is_printed_note?: boolean | null;
 };
 
 async function logCancelledOrderItems(input: {
@@ -47,14 +49,16 @@ async function logCancelledOrderItems(input: {
   action: CancelActivityAction;
   rows: ActivityItemRow[];
 }) {
-  if (input.rows.length === 0) return;
+  // Table messages and printed notes are not billed: cancelling one is not an adjustment.
+  const rows = input.rows.filter((row) => !row.modifiers?.kitchenMessage && !row.is_printed_note);
+  if (rows.length === 0) return;
 
   const grouped = new Map<
     string,
     { itemName: string; quantity: number; previousStatus: string; orderItemId?: string }
   >();
 
-  for (const row of input.rows) {
+  for (const row of rows) {
     const previousStatus = resolveKitchenStatus({
       status: row.status as OrderItem["status"] | undefined,
       kitchenStatus: row.kitchen_status as OrderItem["kitchenStatus"] | undefined,
@@ -701,6 +705,8 @@ export async function updateTableOrders(
             status: row.status,
             quantity: row.quantity,
             price: row.price,
+            modifiers: row.modifiers,
+            is_printed_note: row.is_printed_note,
           })),
         });
       } else {
@@ -794,7 +800,7 @@ export async function updateTableOrders(
   if (idsToCancel.length > 0) {
     const { data: cancelRows } = await supabase
       .from("order_items")
-      .select("id, name, kitchen_status, status, quantity, price, hide_on_kds, modifiers")
+      .select("id, name, kitchen_status, status, quantity, price, hide_on_kds, modifiers, is_printed_note")
       .in("id", idsToCancel)
       .eq("is_cancelled", false)
       .neq("kitchen_status", "archived");
@@ -1495,7 +1501,7 @@ export async function cancelOrderItems(
 
   const { data: cancelRows } = await supabase
     .from("order_items")
-    .select("id, name, kitchen_status, status, quantity, price")
+    .select("id, name, kitchen_status, status, quantity, price, modifiers, is_printed_note")
     .in("id", itemIds);
 
   const cancelledAt = new Date().toISOString();

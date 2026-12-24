@@ -164,8 +164,17 @@ function introFor(kind: ReservationEmailKind, payload: ReservationEmailPayload):
         .filter(Boolean)
         .join(" ");
     case "no_show":
-      return "Your reservation was cancelled as we were unable to welcome you on time. Feel free to book again anytime.";
+      return [
+        "Your reservation has been cancelled because you did not arrive at the reserved time and we did not receive any further information from you.",
+        "Your table was held for the agreed holding time and then released to other guests.",
+        "If you would still like to dine with us, please make a new reservation.",
+        "In the future, kindly let us know in advance if you are running late or are unable to come, so we can offer the table to other guests.",
+      ].join(" ");
   }
+}
+
+function closingFor(kind: ReservationEmailKind): string {
+  return kind === "no_show" ? "Thank you for your understanding." : "Thank you for choosing us — see you soon!";
 }
 
 function buildHtml(kind: ReservationEmailKind, payload: ReservationEmailPayload): string {
@@ -253,7 +262,7 @@ function buildHtml(kind: ReservationEmailKind, payload: ReservationEmailPayload)
       ${manageBlock}
 
       <div style="margin-top:26px;padding-top:18px;border-top:1px solid #ede7de;text-align:center">
-        <p style="margin:0;font-size:13px;color:#78716c">Thank you for choosing us — see you soon!</p>
+        <p style="margin:0;font-size:13px;color:#78716c">${closingFor(kind)}</p>
       </div>
     </div>
   </div>
@@ -280,7 +289,7 @@ function buildText(kind: ReservationEmailKind, payload: ReservationEmailPayload)
   if (kind !== "cancelled" && kind !== "no_show") {
     lines.push("", `Manage reservation: ${payload.manageUrl}`);
   }
-  lines.push("", "Thank you for choosing us — see you soon!");
+  lines.push("", closingFor(kind));
   return lines.join("\n");
 }
 

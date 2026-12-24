@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Banknote, BarChart3, ChevronDown, CreditCard, TrendingDown, TrendingUp, X } from "lucide-react";
+import { Banknote, BarChart3, CalendarCheck, ChevronDown, CreditCard, Footprints, TrendingDown, TrendingUp, Users, X } from "lucide-react";
 import { ModalOverlay, ModalPanel } from "@/components/modal-overlay";
 import { HistoryLineChart, type HistoryLineSeries } from "@/components/history-line-chart";
 import { useApp } from "@/contexts/app-context";
@@ -10,6 +10,7 @@ import { formatCzk } from "@/lib/currency";
 import { formatInVenueTz, todayIsoDateInVenue } from "@/lib/venue-timezone";
 import { cachedHistoryAnalytics, expireHistoryAnalyticsCache, historyChangeMatches, historyCollectedPayments, historyComparisonPeriods, isHistoryCalendarMonth, subscribeHistoryFinancialChanges, type HistoryAnalytics, type HistoryDates } from "@/lib/history-analytics";
 import { historyItemBreakdown } from "@/lib/history-item-breakdown";
+import { summarizeHistoryGuests } from "@/lib/history-guest-summary";
 import type { MenuItem, SaleRecord } from "@/lib/types";
 import { getHistoryAnalyticsAction } from "@/src/lib/history-analytics-actions";
 
@@ -49,6 +50,25 @@ export function HistoryAnalyticsDashboard({dates,payment,monthComparison=false,s
   const revenueBreakdown=[{key:"food",label:t("haFoodRevenue")},{key:"drinks",label:t("haDrinksRevenue")}] as const;
   const itemDetails=useMemo(()=>expandedCategory?historyItemBreakdown(sales,expandedCategory,menuItems,language):[],[sales,expandedCategory,menuItems,language]);
   const graph=fields.find(field=>field.key===graphMetric);
+  const guestsByHour=dates.from===dates.to;
+  const guests=useMemo(()=>summarizeHistoryGuests(sales,guestsByHour),[sales,guestsByHour]);
+  const guestSeries=useMemo(():HistoryLineSeries[]=>{
+    const locale=language==="cs"?"cs-CZ":language==="vi"?"vi-VN":"en-GB";
+    const byKey=new Map(guests.buckets.map(bucket=>[bucket.key,bucket]));
+    let keys:string[]=[];
+    if(guestsByHour){
+      const hours=guests.buckets.map(bucket=>Number(bucket.key));
+      if(hours.length)for(let hour=Math.min(...hours);hour<=Math.max(...hours);hour++)keys.push(String(hour).padStart(2,"0"));
+    }else{
+      for(let day=new Date(`${dates.from}T12:00:00Z`);day<=new Date(`${dates.to}T12:00:00Z`)&&keys.length<400;day=new Date(day.getTime()+86_400_000))keys.push(day.toISOString().slice(0,10));
+    }
+    if(!guests.total)keys=[];
+    const label=(key:string)=>guestsByHour?`${key}:00`:formatInVenueTz(`${key}T12:00:00Z`,locale,{day:"numeric",month:"short"});
+    return [
+      {name:t("haWalkInGuests"),points:keys.map(key=>({label:label(key),value:byKey.get(key)?.walkIn??0}))},
+      {name:t("haReservationGuests"),points:keys.map(key=>({label:label(key),value:byKey.get(key)?.reservation??0}))},
+    ];
+  },[guests,guestsByHour,dates.from,dates.to,language,t]);
   const graphIndices=[0,...comparisonIndices];
   const seriesForMetric=(metric: "revenue"|"tips"|"average", hourly=false): HistoryLineSeries[] => {
     if(!data)return [];
@@ -69,6 +89,10 @@ export function HistoryAnalyticsDashboard({dates,payment,monthComparison=false,s
         {field.key==="revenue"&&<div className="mt-3 space-y-2 border-b border-white/10 pb-3 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2"><span className="inline-flex items-center gap-2 text-white/70"><Banknote className="h-4 w-4 text-[#C9A88B]" aria-hidden="true"/>{t("haCashWithoutTip")}</span><span className="font-medium tabular-nums text-[#E8D5C4]">{salesLoading?"—":formatCzk(collected.cashWithoutTips)}</span></div>
           <div className="flex flex-wrap items-center justify-between gap-2"><span className="inline-flex items-center gap-2 text-white/70"><CreditCard className="h-4 w-4 text-[#C9A88B]" aria-hidden="true"/>{t("haCardWithoutTip")}</span><span className="font-medium tabular-nums text-[#E8D5C4]">{salesLoading?"—":formatCzk(collected.cardWithoutTips)}</span></div>
+        </div>}
+        {field.key==="average"&&<div className="mt-3 space-y-2 border-b border-white/10 pb-3 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2"><span className="inline-flex items-center gap-2 text-white/70"><Users className="h-4 w-4 text-[#C9A88B]" aria-hidden="true"/>{t("haGuests")}</span><span className="font-semibold tabular-nums text-[#E8D5C4]">{salesLoading?"—":guests.total.toLocaleString()}</span></div>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-white/55"><span className="inline-flex items-center gap-1.5"><Footprints className="h-3.5 w-3.5" aria-hidden="true"/>{t("haWalkInGuests")} {salesLoading?"—":guests.walkIn}</span><span className="inline-flex items-center gap-1.5"><CalendarCheck className="h-3.5 w-3.5" aria-hidden="true"/>{t("haReservationGuests")} {salesLoading?"—":guests.reservation}</span></div>
         </div>}
         {field.key==="tips"&&<div className="mt-3 space-y-2 border-b border-white/10 pb-3 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2"><span className="inline-flex items-center gap-2 text-white/70"><Banknote className="h-4 w-4 text-[#C9A88B]" aria-hidden="true"/>{t("tipsCash")}</span><span className="font-medium tabular-nums text-[#E8D5C4]">{salesLoading?"—":formatCzk(collected.cashTips)}</span></div>
@@ -107,6 +131,18 @@ export function HistoryAnalyticsDashboard({dates,payment,monthComparison=false,s
     <ModalOverlay open={graphMetric!==null} onClose={()=>setGraphMetric(null)} ariaLabelledBy="history-metric-title" className="flex items-center justify-center p-4">
       <ModalPanel className="max-h-[90dvh] w-full max-w-4xl overflow-auto rounded-2xl border border-[#C9A88B]/25 bg-[#101012] p-4 shadow-2xl sm:p-6">
         <div className="mb-4 flex items-center justify-between gap-3"><h3 id="history-metric-title" className="pos-serif text-xl text-[#E8D5C4]">{graph?.label}</h3><button type="button" aria-label={t("close")} onClick={()=>setGraphMetric(null)} className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-white/10 text-white/70"><X className="h-5 w-5"/></button></div>
+        {graph?.key==="average"&&<div className="mb-6 space-y-3">
+          <h4 className="text-sm font-semibold uppercase tracking-wider text-white/70">{t("haGuestsTitle")}</h4>
+          <div className="grid grid-cols-3 gap-3">
+            {[{label:t("haGuests"),value:guests.total,Icon:Users},{label:t("haWalkInGuests"),value:guests.walkIn,Icon:Footprints},{label:t("haReservationGuests"),value:guests.reservation,Icon:CalendarCheck}].map(({label,value,Icon})=><div key={label} className="rounded-lg bg-white/5 p-3">
+              <p className="inline-flex items-center gap-1.5 text-xs text-white/65"><Icon className="h-3.5 w-3.5" aria-hidden="true"/>{label}</p>
+              <p className="mt-1 text-lg font-semibold tabular-nums text-[#E8D5C4]">{value.toLocaleString()}</p>
+              <p className="text-xs text-white/45">{guests.total?`${Math.round(value/guests.total*100)}%`:"—"}</p>
+            </div>)}
+          </div>
+          <HistoryLineChart title={t("haGuestsTitle")} money={false} series={guestSeries}/>
+          {guests.visitsWithoutCount>0&&<p className="text-xs text-white/50">{t("haGuestsNoCount").replace("{count}",String(guests.visitsWithoutCount))}</p>}
+        </div>}
         {graph&&data&&<>
           <HistoryLineChart title={graph.label} money={graph.money} series={seriesForMetric(graph.key,oneDay&&!monthly)}/>
           <div className={`mt-4 grid gap-3 ${graphIndices.length===2?"sm:grid-cols-2":"sm:grid-cols-3"}`}>{graphIndices.map(index=><div key={index} className="rounded-lg bg-white/5 p-3"><p className="text-xs text-white/65">{index===0?t("haSelected"):previousNames[index-1]}</p><p className="mt-1 text-lg font-semibold tabular-nums text-[#E8D5C4]">{graph.money?formatCzk(data.periods[index][graph.key]):data.periods[index][graph.key].toLocaleString()}</p><p className="mt-1 text-xs text-white/50">{rangeLabel(periods[index])}</p></div>)}</div>

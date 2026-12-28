@@ -4,8 +4,8 @@ import { useRef, useState, type ReactNode } from "react";
 import { ChevronsLeft, ChevronsRight, CreditCard } from "lucide-react";
 
 /** Distance (px) the card must travel before the action fires. */
-export const SWIPE_ACTION_THRESHOLD = 90;
-const MAX_DRAG = 170;
+export const SWIPE_ACTION_THRESHOLD = 56;
+const MAX_DRAG = 140;
 
 type SwipeActionProps = {
   enabled: boolean;
@@ -50,7 +50,7 @@ export function SwipeAction({ enabled, direction, onAction, label, icon, tone, c
   const progress = Math.min(1, offset / SWIPE_ACTION_THRESHOLD);
   const Arrow = direction === "right" ? ChevronsRight : ChevronsLeft;
   return (
-    <div className="relative" style={{ touchAction: "pan-y" }}
+    <div className="relative select-none" style={{ touchAction: "pan-y" }}
       onPointerDown={(event) => {
         if (event.button !== 0) return;
         suppressClick.current = false;
@@ -62,10 +62,11 @@ export function SwipeAction({ enabled, direction, onAction, label, icon, tone, c
         const along = (event.clientX - state.x) * sign;
         const across = event.clientY - state.y;
         if (!state.active) {
-          if (along > 12 && along > Math.abs(across) * 1.4) {
+          // Low start distance and a loose angle so a quick, slightly diagonal drag still counts.
+          if (along > 6 && along > Math.abs(across)) {
             state.active = true;
             event.currentTarget.setPointerCapture?.(event.pointerId);
-          } else if (Math.abs(across) > 12 || along < -12) {
+          } else if (Math.abs(across) > 14 || along < -14) {
             gesture.current = null;
             return;
           } else return;

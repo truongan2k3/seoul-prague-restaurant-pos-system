@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Phone, User, Users } from "lucide-react";
+import { TicketPercent, User, Users } from "lucide-react";
 import { useApp } from "@/contexts/app-context";
 import { fetchTableGuestInfo } from "@/src/lib/reservation-actions";
 
 type GuestInfo = Awaited<ReturnType<typeof fetchTableGuestInfo>>;
 
-/** Guest name / headcount under the table title in the order screen. */
+/** Guest name, headcount and discount code next to the table title in the order screen. */
 export function TableGuestBadge({ tableId, fallbackGuests }: { tableId?: string; fallbackGuests?: number }) {
   const { translate } = useApp();
   const [info, setInfo] = useState<GuestInfo | null>(null);
@@ -18,9 +18,9 @@ export function TableGuestBadge({ tableId, fallbackGuests }: { tableId?: string;
     return () => { cancelled = true; };
   }, [tableId]);
   const guests = info?.partySize ?? fallbackGuests ?? null;
-  if (!info?.guestName && !guests) return null;
+  if (!info?.guestName && !guests && !info?.referralCode) return null;
   return (
-    <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-xs font-semibold">
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs font-semibold">
       {info?.guestName && (
         <span className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md bg-[#C9A88B]/15 px-2 py-0.5 text-[#8a6a4f] dark:text-[#E8D5C4]">
           <User className="h-3.5 w-3.5 shrink-0" aria-hidden /><span className="truncate">{info.guestName}</span>
@@ -31,10 +31,10 @@ export function TableGuestBadge({ tableId, fallbackGuests }: { tableId?: string;
           <Users className="h-3.5 w-3.5" aria-hidden />{guests} {translate("guestCountUnit")}
         </span>
       ) : null}
-      {info?.phone && (
-        <a href={`tel:${info.phone}`} className="inline-flex items-center gap-1 rounded-md bg-gray-500/10 px-2 py-0.5 tabular-nums text-gray-600 dark:text-gray-300">
-          <Phone className="h-3 w-3" aria-hidden />{info.phone}
-        </a>
+      {info?.referralCode && (
+        <span title={translate("notificationReferralCode")} className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-2 py-0.5 font-mono tracking-wide text-emerald-700 dark:text-emerald-200">
+          <TicketPercent className="h-3.5 w-3.5" aria-hidden />{info.referralCode}
+        </span>
       )}
     </div>
   );

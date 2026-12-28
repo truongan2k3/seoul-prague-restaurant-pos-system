@@ -660,6 +660,7 @@
   "resNoResults": "Không có đặt bàn trong khoảng này",
   "resDuplicateBadge": "Trùng?",
   "resSearchLabel": "Tìm đặt bàn",
+  "resSearchPlaceholderShort": "Tên, SĐT, mã…",
   "resSearchPlaceholder": "Tìm theo tên, email, số điện thoại hoặc mã đặt bàn…",
   "resSearchResults": "Tìm thấy {count} đặt bàn (mọi ngày)",
   "resDuplicateWarning": "Cùng số điện thoại (…{tail}) đang có đặt bàn khác chưa hủy. Kiểm tra xem có cần hủy cái cũ không:",

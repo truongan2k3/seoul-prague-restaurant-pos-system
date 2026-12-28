@@ -100,9 +100,9 @@ export async function fetchKdsWalkIns(dateIso: string) {
 }
 
 /** Who is at a table: the checked-in booking (or walk-in record) and/or the guest count asked at opening. */
-export async function fetchTableGuestInfo(tableId: string): Promise<{ guestName: string | null; partySize: number | null; phone: string | null }> {
+export async function fetchTableGuestInfo(tableId: string): Promise<{ guestName: string | null; partySize: number | null; referralCode: string | null }> {
   const [reservation, table] = await Promise.all([
-    supabase.from("reservations").select("guest_name, guest_phone, party_size, actual_party_size, source")
+    supabase.from("reservations").select("guest_name, party_size, actual_party_size, source, referral_code")
       .eq("status", "checked_in")
       .or(`table_id.eq.${tableId},secondary_table_id.eq.${tableId},tertiary_table_id.eq.${tableId}`)
       .order("checked_in_at", { ascending: false }).limit(1).maybeSingle(),
@@ -114,7 +114,7 @@ export async function fetchTableGuestInfo(tableId: string): Promise<{ guestName:
   return {
     guestName: row?.source === "walk_in" ? null : row?.guest_name?.trim() || null,
     partySize: party ?? tableGuests,
-    phone: row?.source === "walk_in" ? null : row?.guest_phone?.trim() || null,
+    referralCode: (row as { referral_code?: string | null } | null)?.referral_code?.trim() || null,
   };
 }
 

@@ -506,7 +506,8 @@ export function NewOrderModal({
     if (!open) return;
     setCart([]);
     setSearch("");
-    setSearchKeyboardOpen(false);
+    // Tablet / POS: keyboard ready as soon as the table opens (phones keep the menu visible).
+    setSearchKeyboardOpen(typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches);
     setActiveCategory("__all__");
     setCartOpen(false);
     setNoteLineId(null);
@@ -1745,10 +1746,12 @@ export function NewOrderModal({
     <>
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-gray-200 px-4 py-3 dark:border-gray-700">
         <div className="min-w-0">
-          <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100">
-            {translate("table")} {tableLabel}
-          </h3>
-          <TableGuestBadge tableId={table?.id ?? tableId} fallbackGuests={table?.guestCount} />
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+            <h3 className="shrink-0 text-xl font-bold text-gray-900 dark:text-gray-100">
+              {translate("table")} {tableLabel}
+            </h3>
+            <TableGuestBadge tableId={table?.id ?? tableId} fallbackGuests={table?.guestCount} />
+          </div>
           {isPaid && (
             <span className="mt-1 inline-flex rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
               {translate("paidBadge")}

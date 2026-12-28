@@ -958,17 +958,18 @@ export function ReservationsView({ tables, onRefreshTables, onPlanOnFloor }: Res
                   />
                 </div>
               ) : null}
+              <label className="relative ml-auto block w-full min-w-[11rem] sm:w-56">
+                <span className="sr-only">{translate("resSearchLabel")}</span>
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--muted)]" aria-hidden />
+                <input type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)}
+                  placeholder={translate("resSearchPlaceholderShort")} title={translate("resSearchPlaceholder")}
+                  className="pos-input h-8 w-full py-1 pl-8 pr-8 text-xs sm:text-sm [&::-webkit-search-cancel-button]:hidden" />
+                {searching ? <button type="button" onClick={() => setSearchQuery("")} aria-label={translate("close")}
+                  className="absolute right-1 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-[var(--muted)] hover:bg-[var(--accent)]">
+                  <X className="h-3.5 w-3.5" /></button> : null}
+              </label>
             </div>
 
-            <label className="relative mt-2.5 block">
-              <span className="sr-only">{translate("resSearchLabel")}</span>
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]" aria-hidden />
-              <input type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder={translate("resSearchPlaceholder")} className="pos-input w-full pl-9 pr-9" />
-              {searching ? <button type="button" onClick={() => setSearchQuery("")} aria-label={translate("close")}
-                className="absolute right-2 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-[var(--muted)] hover:bg-[var(--accent)]">
-                <X className="h-4 w-4" /></button> : null}
-            </label>
             {searching ? <p className="mt-1.5 text-xs text-[var(--muted)]">{translate("resSearchResults").replace("{count}", String(filtered.length))}</p> : null}
 
             <div className="mt-2.5 flex flex-wrap gap-1.5">

@@ -228,15 +228,18 @@ input[type="search"] {
   letter-spacing: 0.08em;
 }
 
-.pos-input {
-  @apply w-full rounded-lg border px-3 py-2 text-sm outline-none transition-shadow;
-  border-color: var(--border);
-  background-color: var(--input-bg);
-  color: var(--foreground);
-}
+/* Components layer so utilities on the element (pl-9 for an icon, text-xs…) win over the base padding. */
+@layer components {
+  .pos-input {
+    @apply w-full rounded-lg border px-3 py-2 text-sm outline-none transition-shadow;
+    border-color: var(--border);
+    background-color: var(--input-bg);
+    color: var(--foreground);
+  }
 
-.pos-input:focus {
-  box-shadow: 0 0 0 2px var(--pos-ring);
+  .pos-input:focus {
+    box-shadow: 0 0 0 2px var(--pos-ring);
+  }
 }
 
 .pos-btn-primary {

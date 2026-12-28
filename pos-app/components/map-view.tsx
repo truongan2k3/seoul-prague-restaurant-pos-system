@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { motion } from "framer-motion";
-import { CalendarDays, ChevronLeft, ChevronRight, Hourglass, Users, X } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, ChevronsRight, Hand, Hourglass, Users, X } from "lucide-react";
 import { useKdsDaySummary } from "@/hooks/use-kds-floor-summary";
 import { HeaderClockWithStatus } from "@/components/connection-status-badge";
 import { MapFloorChristmasEdges } from "@/components/christmas-theme-overlay";
-import { MapReservationTicker } from "@/components/map-reservation-ticker";
+import { MapReservationSidebar, MapReservationTicker } from "@/components/map-reservation-ticker";
+import { SwipeToCheckout } from "@/components/swipe-to-checkout";
 import { NotificationBell } from "@/components/notification-bell";
 import { GeneralKitchenMessageButton } from "@/components/general-kitchen-message-button";
 import { EmbeddedPrintStationButton } from "@/components/embedded-print-station";
@@ -44,6 +45,24 @@ interface MapViewProps {
   /** Plan another day's reservations on the floor (YYYY-MM-DD); null = live floor. */
   planDate?: string | null;
   onPlanDateChange?: (dateIso: string | null) => void;
+  /** Open the bill of an occupied table (drag the card to the right). */
+  onQuickCheckout?: (tableId: string) => void;
+}
+
+const SWIPE_HINT_KEY = "pos-swipe-checkout-hint-dismissed";
+const SWIPE_HINT_EVENT = "pos-swipe-hint-change";
+
+function useSwipeHintDismissed(): [boolean, () => void] {
+  const dismissed = useSyncExternalStore(
+    (notify) => { window.addEventListener(SWIPE_HINT_EVENT, notify); return () => window.removeEventListener(SWIPE_HINT_EVENT, notify); },
+    () => { try { return window.localStorage.getItem(SWIPE_HINT_KEY) === "1"; } catch { return true; } },
+    () => true,
+  );
+  const dismiss = useCallback(() => {
+    try { window.localStorage.setItem(SWIPE_HINT_KEY, "1"); } catch { /* private mode */ }
+    window.dispatchEvent(new Event(SWIPE_HINT_EVENT));
+  }, []);
+  return [dismissed, dismiss];
 }
 
 const EMPTY_ORDER_ITEMS: OrderItem[] = [];
@@ -121,6 +140,7 @@ export function MapView({
   actionError,
   planDate = null,
   onPlanDateChange,
+  onQuickCheckout,
 }: MapViewProps) {
   const { translate, language } = useApp();
   const { settings } = useSettings();
@@ -265,6 +285,16 @@ export function MapView({
   const activateTable = (table: RestaurantTable) => {
     if (!editMode && !assignment.activateTable(table) && !planning) onTableClick(table);
   };
+  const [swipeHintDismissed, dismissSwipeHint] = useSwipeHintDismissed();
+  const swipeEnabled = (table: RestaurantTable) => Boolean(onQuickCheckout) && !editMode && !planning
+    && !assignment.selected && table.status !== "empty" && table.paymentStatus !== "paid";
+  const withSwipe = (table: RestaurantTable, card: React.ReactNode) => (
+    <SwipeToCheckout enabled={swipeEnabled(table)} label={translate("mapSwipePay")} onCheckout={() => onQuickCheckout?.(table.id)}>
+      {card}
+    </SwipeToCheckout>
+  );
+  const showSwipeHint = !swipeHintDismissed && Boolean(onQuickCheckout) && !editMode && !planning
+    && tables.some((table) => table.status !== "empty");
   const dropClass = (tableId: string) => {
     if (!assignment.selected) return "";
     // Any table can take a reservation; warnings are only shown at check-in.
@@ -362,7 +392,16 @@ export function MapView({
         <button type="button" onClick={assignment.cancel} disabled={assignment.busyId !== null} aria-label={translate("close")} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg hover:bg-[#C9A88B]/15 disabled:opacity-40"><X className="h-4 w-4" /></button>
       </div>}
 
-      <div className="flex min-h-0 flex-1 flex-col">
+      {showSwipeHint && <div role="note" className="flex items-center gap-2 border-b border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-100 sm:px-4 sm:text-sm">
+        <span className="relative inline-flex h-6 w-10 shrink-0 items-center" aria-hidden>
+          <Hand className="h-4 w-4 animate-[swipe-hint_1.6s_ease-in-out_infinite] motion-reduce:animate-none" />
+          <ChevronsRight className="absolute right-0 h-4 w-4 opacity-60" />
+        </span>
+        <span className="min-w-0 flex-1">{translate("mapSwipeHint")}</span>
+        <button type="button" onClick={dismissSwipeHint} className="shrink-0 rounded-lg border border-emerald-500/40 px-2.5 py-1 text-xs font-semibold">{translate("mapSwipeHintDismiss")}</button>
+      </div>}
+
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <div className="relative min-h-0 flex-1 overflow-hidden">
           {settings.christmasThemeEnabled && <MapFloorChristmasEdges />}
           <div className="h-full overflow-auto p-2 sm:p-3 md:p-4">
@@ -380,7 +419,7 @@ export function MapView({
                 const tableOrderItems = floorOrderItems.filter((item) => item.tableId === table.id);
                 return (
                   <div key={table.id} data-reservation-drop-table={table.id} className={`min-w-0 transition-[box-shadow,opacity] motion-reduce:transition-none ${dropClass(table.id)}`}>
-                  <TableCard
+                  {withSwipe(table, <TableCard
                     table={table}
                     menuItems={menuItems}
                     orderItems={tableOrderItems}
@@ -390,7 +429,7 @@ export function MapView({
                     editMode={editMode}
                     onEdit={() => setEditingTable(table)}
                     onClick={() => activateTable(table)}
-                  />
+                  />)}
                   </div>
                 );
               })}
@@ -432,7 +471,7 @@ export function MapView({
                     onEdit={() => setEditingTable(table)}
                     onPointerDown={(event) => handlePointerDown(table.id, event)}
                   />
-                ) : (
+                ) : withSwipe(table,
                   <TableCard
                     table={table}
                     menuItems={menuItems}
@@ -440,7 +479,7 @@ export function MapView({
                     slaAlert={slaAlertTableIds.has(table.id)}
                     plannedReservation={plannedFor(table.id)}
                     onClick={() => activateTable(table)}
-                  />
+                  />,
                 )}
               </div>
             );
@@ -449,10 +488,20 @@ export function MapView({
           </div>
         </div>
 
-        <MapReservationTicker key={viewDateIso} dateIso={viewDateIso} defaultExpanded={planning}
-          reservations={plannedReservations} selectedId={assignment.selectedId} busyId={assignment.busyId}
-          disabled={editMode} onSelect={assignment.select} onPointerDown={assignment.start} onCollapse={assignment.cancel}
-          onUnassign={assignment.unassign} unassignTargeted={assignment.targetId === UNASSIGN_DROP_TARGET} />
+        {/* Phones / small tablets: bookings strip under the floor. */}
+        <div className="lg:hidden">
+          <MapReservationTicker key={viewDateIso} dateIso={viewDateIso} defaultExpanded={planning}
+            reservations={plannedReservations} selectedId={assignment.selectedId} busyId={assignment.busyId}
+            disabled={editMode} onSelect={assignment.select} onPointerDown={assignment.start} onCollapse={assignment.cancel}
+            onUnassign={assignment.unassign} unassignTargeted={assignment.targetId === UNASSIGN_DROP_TARGET} />
+        </div>
+        {/* Larger screens: vertical panel on the right, cards ready to drag onto tables. */}
+        <div className="hidden min-h-0 lg:flex">
+          <MapReservationSidebar key={viewDateIso} dateIso={viewDateIso}
+            reservations={plannedReservations} selectedId={assignment.selectedId} busyId={assignment.busyId}
+            disabled={editMode} onSelect={assignment.select} onPointerDown={assignment.start} onCollapse={assignment.cancel}
+            onUnassign={assignment.unassign} unassignTargeted={assignment.targetId === UNASSIGN_DROP_TARGET} />
+        </div>
       </div>
       {assignment.dragging && <motion.div aria-hidden className="pointer-events-none fixed left-0 top-0 z-[100] w-52 rounded-xl border border-[#C9A88B]/60 bg-[#19191D]/95 px-4 py-3 text-white shadow-2xl backdrop-blur-md"
         style={{ x: assignment.dragX, y: assignment.dragY }}>

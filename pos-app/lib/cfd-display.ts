@@ -1,3 +1,4 @@
+import { isGrillGuestPrepOrder } from "@/lib/grill-guest-count";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import type { MenuItem, OrderItem } from "@/lib/types";
 import { supabase } from "@/src/lib/supabase";
@@ -98,6 +99,17 @@ export function getCfdReviewQrUrl(reviewUrl?: string, size = 220): string {
   return `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(target)}`;
 }
 
+/**
+ * Free extras (banchan, BBQ sauces, table messages, notes) are not shown to the
+ * guest. Items staff gave away (original price above zero) still are.
+ */
+export function isFreeSideLine(order: OrderItem, menu?: MenuItem): boolean {
+  if (Number(order.price) > 0) return false;
+  if (order.isPrintedNote || order.modifiers?.kitchenMessage || isGrillGuestPrepOrder(order)) return true;
+  const original = Number(order.modifiers?.originalUnitPrice ?? order.originalPrice ?? menu?.price ?? 0);
+  return !(original > 0);
+}
+
 export function buildCfdCheckoutPayload(
   tableNumber: string,
   orders: OrderItem[],
@@ -123,6 +135,7 @@ export function buildCfdCheckoutPayload(
 
   for (const order of orders) {
     const menu = order.menuItemId ? menuById.get(order.menuItemId) : undefined;
+    if (isFreeSideLine(order, menu)) continue;
     const name = menu?.nameEn?.trim() || order.name;
     const unitPrice = order.price;
     const key = `${name}::${unitPrice.toFixed(2)}`;

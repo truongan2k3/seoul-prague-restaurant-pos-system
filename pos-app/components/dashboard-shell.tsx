@@ -641,6 +641,7 @@ export function DashboardShell({ initialEet = false }: { initialEet?: boolean })
             actionError={tableOrder.actionError}
             planDate={mapPlanDate}
             onPlanDateChange={setMapPlanDate}
+            onQuickCheckout={(tableId) => { tableOrder.quickCheckout(tableId); }}
           />
         );
       case "reservations":

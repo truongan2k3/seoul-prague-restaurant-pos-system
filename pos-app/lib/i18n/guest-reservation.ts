@@ -43,6 +43,10 @@ export type GuestReservationCopy = {
   manageReservation: string;
   emailAfterConfirmNote: string;
   spamFolderReminder: string;
+  reviewTitle: string;
+  reviewHint: string;
+  reviewEdit: string;
+  reviewConfirm: string;
   gdprRequired: string;
   largePartyTitle: string;
   largePartyMessage: string;
@@ -105,7 +109,11 @@ const en: GuestReservationCopy = {
   emailAfterConfirmNote:
     "Our staff will confirm your reservation as soon as possible. Once confirmed, you will receive a confirmation email.",
   spamFolderReminder:
-    "Please also check your Spam / Junk folder once confirmed — your confirmation email may appear there.",
+    "Please check your email, including the Spam / Junk folder — the confirmation email may land there.",
+  reviewTitle: "Please check your reservation",
+  reviewHint: "Make sure the date, time, number of guests and email are correct before sending.",
+  reviewEdit: "← Back to edit",
+  reviewConfirm: "Confirm & send",
   gdprRequired: "Please agree to data processing before submitting.",
   largePartyTitle: "Large party",
   largePartyMessage:
@@ -170,6 +178,10 @@ const cs: GuestReservationCopy = {
     "Náš personál vaši rezervaci potvrdí co nejdříve. Jakmile bude potvrzena, obdržíte potvrzovací e-mail o rezervaci.",
   spamFolderReminder:
     "Po potvrzení prosím zkontrolujte také složku Spam / Nevyžádaná — potvrzovací e-mail se může objevit tam.",
+  reviewTitle: "Zkontrolujte prosím rezervaci",
+  reviewHint: "Před odesláním ověřte datum, čas, počet hostů a e-mail.",
+  reviewEdit: "← Zpět k úpravám",
+  reviewConfirm: "Potvrdit a odeslat",
   gdprRequired: "Před odesláním prosím souhlaste se zpracováním údajů.",
   largePartyTitle: "Větší skupina",
   largePartyMessage:
@@ -233,7 +245,11 @@ const vi: GuestReservationCopy = {
   emailAfterConfirmNote:
     "Nhân viên sẽ xác nhận đặt bàn của bạn sớm nhất có thể. Khi đó bạn sẽ nhận được email xác nhận đã đặt bàn.",
   spamFolderReminder:
-    "Vui lòng kiểm tra thêm thư mục Spam / Thư rác — email xác nhận có thể nằm ở đó.",
+    "Vui lòng kiểm tra email của bạn (cả trong mục Spam / Thư rác) — email xác nhận có thể nằm ở đó.",
+  reviewTitle: "Vui lòng kiểm tra lại đặt bàn",
+  reviewHint: "Hãy chắc chắn ngày, giờ, số người và email đã đúng trước khi gửi.",
+  reviewEdit: "← Quay lại sửa",
+  reviewConfirm: "Xác nhận & gửi",
   gdprRequired: "Vui lòng đồng ý xử lý dữ liệu trước khi gửi.",
   largePartyTitle: "Đoàn đông khách",
   largePartyMessage:
@@ -298,6 +314,10 @@ const de: GuestReservationCopy = {
     "Unser Team wird Ihre Reservierung so schnell wie möglich bestätigen. Sobald sie bestätigt ist, erhalten Sie eine Bestätigungs-E-Mail.",
   spamFolderReminder:
     "Bitte prüfen Sie nach der Bestätigung auch den Spam- / Junk-Ordner — die Bestätigungs-E-Mail kann dort landen.",
+  reviewTitle: "Bitte prüfen Sie Ihre Reservierung",
+  reviewHint: "Bitte prüfen Sie Datum, Uhrzeit, Personenzahl und E-Mail vor dem Absenden.",
+  reviewEdit: "← Zurück zum Bearbeiten",
+  reviewConfirm: "Bestätigen & senden",
   gdprRequired: "Bitte stimmen Sie der Datenverarbeitung zu, bevor Sie absenden.",
   largePartyTitle: "Große Gruppe",
   largePartyMessage:
@@ -362,6 +382,10 @@ const ko: GuestReservationCopy = {
     "직원이 가능한 한 빨리 예약을 확인해 드립니다. 예약이 확정되면 예약 확인 이메일이 발송됩니다.",
   spamFolderReminder:
     "예약이 확정된 후 스팸/정크 메일함도 함께 확인해 주세요 — 확인 메일이 그곳에 있을 수 있습니다.",
+  reviewTitle: "예약 내용을 확인해 주세요",
+  reviewHint: "보내기 전에 날짜, 시간, 인원수와 이메일이 맞는지 확인해 주세요.",
+  reviewEdit: "← 수정하기",
+  reviewConfirm: "확인 후 보내기",
   gdprRequired: "제출 전에 데이터 처리에 동의해 주세요.",
   largePartyTitle: "단체 예약",
   largePartyMessage:

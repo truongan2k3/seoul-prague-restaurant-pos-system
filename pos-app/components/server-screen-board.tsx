@@ -274,11 +274,12 @@ function ServerScreenFooter({ language }: { language: LanguageCode }) {
   }, []);
 
   return (
-    <footer className="flex min-w-0 shrink-0 items-center justify-between gap-3 border-t border-white/15 bg-[#0B0B0C] px-4 py-2.5 text-sm tabular-nums text-white sm:px-5">
+    <footer className="flex min-w-0 shrink-0 items-center justify-between gap-3 border-t border-white/15 bg-[#0B0B0C] px-4 py-2.5 font-serif text-xl font-semibold tabular-nums tracking-tight text-white sm:px-5 sm:text-2xl">
+      {/* Same size as the "Preparing" title so the kitchen can read it from a distance. */}
       <span className="min-w-0 flex-1 capitalize">
         <OverflowPanText text={now ? formatServerScreenFooterDate(now, language) : "\u00a0"} respectReducedMotion={false} />
       </span>
-      <span className="shrink-0 text-base font-semibold tracking-wide text-white">
+      <span className="shrink-0 tracking-wide text-white">
         {now ? formatServerScreenFooterTime(now, language) : "\u00a0"}
       </span>
     </footer>
@@ -1290,28 +1291,33 @@ export function ServerScreenBoard({ station }: ServerScreenBoardProps) {
       clearAutoDoneTimer();
       setBusy(true);
       try {
-        if (line.kind === "companion") {
-          const key = line.companionKey;
-          if (!key) return;
+        const undoUnitIds = line.unitIds.filter((id) => !line.remainingIds.includes(id));
+        const undoKeys = line.kind === "companion"
+          ? (line.companionKey ? [line.companionKey] : [])
+          : undoUnitIds.length > 0 ? undoUnitIds : line.unitIds;
+        // Grill sides (also inside the merged BBQ sauces line) live in the companion store.
+        const companionUndo = undoKeys.filter((key) => key.includes("::"));
+        if (companionUndo.length > 0) {
           setCompanionStore((prev) => {
-            if (!prev.done[key]) return prev;
             const nextDone = { ...prev.done };
-            delete nextDone[key];
+            let changed = false;
+            for (const key of companionUndo) if (nextDone[key]) { delete nextDone[key]; changed = true; }
+            if (!changed) return prev;
             const next: GrillCompanionStore = { ...prev, done: nextDone };
             writeCompanionStore(station, next);
             return next;
           });
           setLingerUntilByRowKey((prev) => {
-            if (!prev.has(key)) return prev;
             const next = new Map(prev);
-            next.delete(key);
-            return next;
+            let changed = false;
+            for (const key of companionUndo) if (next.delete(key)) changed = true;
+            return changed ? next : prev;
           });
-          setLingeringListRows((prev) => prev.filter((row) => row.key !== key));
-        } else {
-          const undoIds = line.unitIds.filter((id) => !line.remainingIds.includes(id));
-          const ids = undoIds.length > 0 ? undoIds : line.unitIds;
-          if (ids.length === 0) return;
+          setLingeringListRows((prev) => prev.filter((row) => !companionUndo.includes(row.key)));
+        }
+        if (line.kind !== "companion") {
+          const ids = undoKeys.filter((key) => !key.includes("::"));
+          if (ids.length === 0 && companionUndo.length === 0) return;
           const byTable = new Map<string, string[]>();
           for (const id of ids) {
             const item = items.find((row) => row.id === id);
@@ -1369,8 +1375,8 @@ export function ServerScreenBoard({ station }: ServerScreenBoardProps) {
             continue;
           }
           const undoIds = line.unitIds.filter((id) => !line.remainingIds.includes(id));
-          if (undoIds.length > 0) realIds.push(...undoIds);
-          else if (line.remainingIds.length === 0) realIds.push(...line.unitIds);
+          const lineUndo = undoIds.length > 0 ? undoIds : line.remainingIds.length === 0 ? line.unitIds : [];
+          for (const id of lineUndo) (id.includes("::") ? companionKeys : realIds).push(id);
         }
 
         if (companionKeys.length > 0) {

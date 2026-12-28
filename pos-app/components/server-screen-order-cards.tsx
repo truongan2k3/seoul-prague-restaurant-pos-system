@@ -58,6 +58,9 @@ function OrderCardLineRow({
   const canPartial = line.kind === "item" && !line.isSubitem && remaining > 1 && selected;
   const nested = line.kind === "companion" || Boolean(line.isSubitem);
   const isMessage = Boolean(line.isMessage);
+  const isBundle = Boolean(line.isBundle);
+  // Grill sides have no quantity: show nothing until selected.
+  const noCount = line.kind === "companion" || isBundle;
   const lastTapRef = useRef(0);
 
   if (done) {
@@ -82,7 +85,7 @@ function OrderCardLineRow({
         <div className="flex min-w-0 items-baseline gap-2">
           <span
             className={`min-w-0 flex-1 text-[1.05rem] font-medium leading-tight text-white/70 line-through decoration-white/35 sm:text-[1.15rem] ${
-              nested ? "pl-2 truncate" : isMessage ? "whitespace-pre-wrap break-words" : "truncate"
+              isBundle ? "pl-2 break-words" : nested ? "pl-2 truncate" : isMessage ? "whitespace-pre-wrap break-words" : "truncate"
             }`}
             title={line.name}
           >
@@ -91,7 +94,7 @@ function OrderCardLineRow({
             {line.name}
           </span>
           <span className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold tabular-nums text-emerald-400/90">
-            {line.kind === "companion" || isMessage ? null : <span>0</span>}
+            {noCount || isMessage ? null : <span>0</span>}
             <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden />
           </span>
         </div>
@@ -151,8 +154,8 @@ function OrderCardLineRow({
               {nested ? (
                 <span className={`mr-1 shrink-0 ${selected ? "opacity-60" : "opacity-45"}`}>↳</span>
               ) : null}
-              <span className="min-w-0 flex-1 overflow-hidden">
-                <OverflowPanText text={line.name} respectReducedMotion={false} />
+              <span className={`min-w-0 flex-1 ${isBundle ? "break-words" : "overflow-hidden"}`}>
+                {isBundle ? line.name : <OverflowPanText text={line.name} respectReducedMotion={false} />}
               </span>
             </span>
           )}
@@ -173,7 +176,7 @@ function OrderCardLineRow({
                 } ${selected ? "text-zinc-800" : "text-white/70"}`}
                 title={line.nameZh}
               >
-                <OverflowPanText text={line.nameZh} respectReducedMotion={false} />
+                {isBundle ? <span className="break-words">{line.nameZh}</span> : <OverflowPanText text={line.nameZh} respectReducedMotion={false} />}
               </span>
             )
           ) : null}
@@ -183,7 +186,7 @@ function OrderCardLineRow({
             selected ? "text-zinc-950" : isMessage ? "text-sky-200" : "text-[#E8D5C4]"
           }`}
         >
-          {line.kind === "companion" || isMessage ? (selected ? "✓" : "–") : remaining}
+          {noCount ? (selected ? "✓" : null) : isMessage ? (selected ? "✓" : "–") : remaining}
         </span>
       </button>
       {line.note ? (

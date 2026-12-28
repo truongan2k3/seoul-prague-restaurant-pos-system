@@ -22,6 +22,7 @@ import { expectPrintStationAck } from "@/lib/print-station-ack";
 import { ordersFromLines } from "@/lib/checkout-calculations";
 import { finalizeBillOnlyOrder, isBillOnlyOrderLine } from "@/lib/menu-item-dispatch";
 import { isKitchenMessageOrder } from "@/lib/kitchen-message-order";
+import { resolveKitchenStatus } from "@/lib/auto-serve";
 import { filterItemsForBoard } from "@/lib/order-board";
 import { sendCfdEvent } from "@/lib/cfd-display";
 import type { MenuCategoryRecord, MenuItem, OrderItem, RestaurantTable } from "@/lib/types";
@@ -731,6 +732,20 @@ export function useTableOrderWorkflow({
       "floor",
     );
 
+  /** Floor map gesture: drag an occupied table to the right to open its bill. */
+  const quickCheckout = (tableId: string) => {
+    const table = tables.find((row) => row.id === tableId);
+    if (!table || table.status === "empty" || table.paymentStatus === "paid") return false;
+    const orders = floorItemsForTable(tableId).filter((item) => {
+      if (isKitchenMessageOrder(item)) return false;
+      const kitchen = resolveKitchenStatus(item);
+      return kitchen !== "archived" && !item.isCancelled && kitchen !== "cancelled";
+    });
+    if (orders.length === 0) return false;
+    handleProceedToCheckout(orders, tableId);
+    return true;
+  };
+
   const platformPickTable = platformPickTableId ? tables.find((table) => table.id === platformPickTableId) : undefined;
   const guestPromptTable = guestPromptTableId ? tables.find((table) => table.id === guestPromptTableId) : undefined;
   const modals = (
@@ -847,6 +862,7 @@ export function useTableOrderWorkflow({
     openChangeTable,
     openNewOrder,
     handleTableClick,
+    quickCheckout,
     tableOrderModals: modals,
     isSaving,
     activeTableIdForVoucher,

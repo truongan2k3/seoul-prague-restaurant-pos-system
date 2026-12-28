@@ -123,6 +123,8 @@ export function ReservationBookingView({
   const [successBookingCode, setSuccessBookingCode] = useState<string | null>(null);
   const [successManageUrl, setSuccessManageUrl] = useState<string | null>(null);
   const [holdToken, setHoldToken] = useState<string | null>(null);
+  /** Guests review date, time, party size and email once more before sending. */
+  const [reviewOpen, setReviewOpen] = useState(false);
 
   const copy = guestReservationCopy(lang);
   const required = {
@@ -345,6 +347,15 @@ export function ReservationBookingView({
       return;
     }
 
+    if (!staff) {
+      setReviewOpen(true);
+      return;
+    }
+    await submitBooking();
+  };
+
+  const submitBooking = async () => {
+    setReviewOpen(false);
     setSubmitting(true);
     if(staff){
       try {
@@ -438,6 +449,21 @@ export function ReservationBookingView({
       setSubmitting(false);
     }
   };
+
+  // The floating "Chat with us" button must not cover the review / success dialogs.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (reviewOpen || showSuccess) root.dataset.guestDialog = "open";
+    else delete root.dataset.guestDialog;
+    return () => { delete root.dataset.guestDialog; };
+  }, [reviewOpen, showSuccess]);
+
+  const reviewDate = (() => {
+    const parsed = new Date(`${date}T12:00:00Z`);
+    if (!Number.isFinite(parsed.getTime())) return date;
+    const locale = { en: "en-GB", cs: "cs-CZ", vi: "vi-VN", de: "de-DE", ko: "ko-KR" }[lang] ?? "en-GB";
+    return new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(parsed);
+  })();
 
   const successTitle = pickLocalizedText(guestTexts.successTitle, lang);
   const successBody = pickLocalizedText(guestTexts.successBody, lang);
@@ -770,6 +796,38 @@ export function ReservationBookingView({
         </>
         )}
       </form>
+
+      <Modal open={reviewOpen} onClose={() => setReviewOpen(false)} title={copy.reviewTitle}>
+        <div className="space-y-4 text-sm text-gray-700 dark:text-gray-200">
+          <p className="text-xs leading-relaxed text-gray-500 dark:text-gray-400">{copy.reviewHint}</p>
+          <dl className="divide-y divide-stone-200 rounded-md border border-stone-200 dark:divide-stone-700 dark:border-stone-700">
+            {[
+              { label: copy.selectDate, value: reviewDate, strong: true },
+              { label: copy.selectTime, value: time, strong: true },
+              { label: copy.numberOfGuests, value: `${guestCount} ${guestCount === 1 ? copy.guestSingular : copy.guestPlural}`, strong: true },
+              { label: copy.emailAddress, value: email.trim() || "—", strong: true },
+              { label: copy.yourName, value: guestName.trim() || "—" },
+              { label: copy.phoneNumber, value: phone.trim() || "—" },
+              ...(wantsBbq ? [{ label: copy.bbqQuestion, value: wantsBbq === "yes" ? copy.bbqYes : copy.bbqNo }] : []),
+              ...(eventType.trim() ? [{ label: copy.eventType, value: (() => { const option = eventTypes.find((row) => row.id === eventType); return option ? pickEventTypeLabel(option, lang) : eventType; })() }] : []),
+              ...(notes.trim() ? [{ label: copy.additionalNotes, value: notes.trim() }] : []),
+            ].map((row) => (
+              <div key={row.label} className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)] gap-3 px-3 py-2.5">
+                <dt className="text-xs text-gray-500 dark:text-gray-400">{row.label}</dt>
+                <dd className={`whitespace-pre-wrap break-words ${row.strong ? "font-semibold text-gray-900 dark:text-white" : ""}`}>{row.value}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => setReviewOpen(false)} className="rounded-none border border-stone-300 py-3 text-sm font-semibold text-gray-800 dark:border-stone-600 dark:text-gray-100">
+              {copy.reviewEdit}
+            </button>
+            <button type="button" disabled={submitting} onClick={() => void submitBooking()} className="rounded-none bg-[#8B1E2D] py-3 text-sm font-semibold text-white transition hover:bg-[#A02435] disabled:opacity-60">
+              {submitting ? copy.submitting : copy.reviewConfirm}
+            </button>
+          </div>
+        </div>
+      </Modal>
 
       <Modal open={showSuccess} onClose={() => setShowSuccess(false)} title={successTitle || copy.makeReservation}>
         <div className="space-y-3 text-sm text-gray-700 dark:text-gray-200">

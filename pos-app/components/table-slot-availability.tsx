@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Loader2, LockKeyhole, RefreshCw } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Loader2, LockKeyhole, RefreshCw, Unlock } from "lucide-react";
 import { Modal } from "@/components/modal";
 import type { TableSlotState } from "@/lib/table-slot-availability";
 import type { LanguageCode } from "@/lib/types";
@@ -11,7 +11,8 @@ const COPY = {
   en: {
     button: "Availability", title: "Availability by table", today: "Today",
     available: "Free", busy: "Booked / seated", blocked: "Closed by staff",
-    hint: "Tap a green time to close it for that table (guests can no longer book it). Tap a red time to reopen it.",
+    hint: "Tap green times to close them for a table (guests can no longer book them), red times to reopen. Select as many as you need, then press Save.",
+    save: "Save", discard: "Discard", changes: "changes selected", saved: "Saved",
     none: "No more times today.", loading: "Loading…", error: "Could not load times.",
     limitsOff: "Booking limits are off in reservation settings, so guests can still pick any time.",
     close: "Close", reopen: "Reopen", seats: "seats",
@@ -19,7 +20,8 @@ const COPY = {
   cs: {
     button: "Availability", title: "Availability podle stolů", today: "Dnes",
     available: "Volno", busy: "Rezervováno / obsazeno", blocked: "Uzavřeno obsluhou",
-    hint: "Klepnutím na zelený čas ho pro daný stůl uzavřete (hosté si ho už nemohou rezervovat). Klepnutím na červený čas ho znovu otevřete.",
+    hint: "Klepnutím na zelené časy je pro stůl uzavřete (hosté si je už nemohou rezervovat), na červené je znovu otevřete. Vyberte vše potřebné a stiskněte Uložit.",
+    save: "Uložit", discard: "Zrušit", changes: "vybraných změn", saved: "Uloženo",
     none: "Dnes už nejsou žádné časy.", loading: "Načítání…", error: "Časy se nepodařilo načíst.",
     limitsOff: "Limity rezervací jsou v nastavení vypnuté, hosté si tak mohou vybrat jakýkoli čas.",
     close: "Uzavřít", reopen: "Otevřít", seats: "míst",
@@ -27,7 +29,8 @@ const COPY = {
   vi: {
     button: "Availability", title: "Availability theo bàn", today: "Hôm nay",
     available: "Còn trống", busy: "Đã đặt / đang ngồi", blocked: "Staff đã khóa",
-    hint: "Chạm giờ màu xanh để khóa giờ đó cho bàn (khách không chọn được nữa). Chạm giờ màu đỏ để mở lại.",
+    hint: "Chạm các giờ màu xanh để khóa cho bàn (khách không chọn được nữa), giờ màu đỏ để mở lại. Chọn bao nhiêu giờ tùy ý rồi bấm Lưu.",
+    save: "Lưu", discard: "Bỏ chọn", changes: "thay đổi đã chọn", saved: "Đã lưu",
     none: "Hôm nay không còn khung giờ nào.", loading: "Đang tải…", error: "Không tải được khung giờ.",
     limitsOff: "Giới hạn đặt bàn đang tắt trong cài đặt, nên khách vẫn chọn được mọi giờ.",
     close: "Khóa", reopen: "Mở lại", seats: "chỗ",
@@ -62,7 +65,10 @@ export function TableSlotAvailabilityModal({ open, onClose, language }: {
   const [grid, setGrid] = useState<SlotGrid | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [busyKey, setBusyKey] = useState<string | null>(null);
+  /** Selected but unsaved changes: "tableId|time" → close (true) or reopen (false). */
+  const [pending, setPending] = useState<Map<string, boolean>>(() => new Map());
+  const [saving, setSaving] = useState(false);
+  const [savedFlash, setSavedFlash] = useState(false);
   const loading = refreshing || (!error && grid?.date !== date);
 
   const load = useCallback(async (day: string) => {
@@ -93,26 +99,40 @@ export function TableSlotAvailabilityModal({ open, onClose, language }: {
     return () => { cancelled = true; };
   }, [open, date, copy.error]);
 
-  const toggle = async (table: SlotTable, time: string, state: TableSlotState) => {
-    if (!table.id || (state !== "available" && state !== "blocked") || !grid) return;
-    const key = `${table.id}:${time}`;
-    const blocked = state === "available";
-    setBusyKey(key);
-    // Optimistic: flip the chip immediately, reload afterwards for the real state.
-    setGrid({ ...grid, tables: grid.tables.map((row) => row.id === table.id
-      ? { ...row, slots: { ...row.slots, [time]: blocked ? "blocked" : "available" } } : row) });
+  const changeDate = (next: string) => { setError(null); setPending(new Map()); setDate(next); };
+
+  const toggle = (table: SlotTable, time: string, state: TableSlotState) => {
+    if (!table.id || (state !== "available" && state !== "blocked")) return;
+    const key = `${table.id}|${time}`;
+    setSavedFlash(false);
+    setPending((prev) => {
+      const next = new Map(prev);
+      if (next.has(key)) next.delete(key); else next.set(key, state === "available");
+      return next;
+    });
+  };
+
+  const save = async () => {
+    if (!grid || pending.size === 0) return;
+    setSaving(true);
     try {
+      const changes = [...pending].map(([key, blocked]) => {
+        const [tableId, time] = key.split("|");
+        return { tableId, date: grid.date, time, blocked };
+      });
       const response = await fetch("/api/reservations/table-slots", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tableId: table.id, date: grid.date, time, blocked }),
+        body: JSON.stringify({ changes }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? copy.error);
+      setPending(new Map());
       setError(null);
+      setSavedFlash(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : copy.error);
     } finally {
-      setBusyKey(null);
+      setSaving(false);
       void load(grid.date);
     }
   };
@@ -123,17 +143,17 @@ export function TableSlotAvailabilityModal({ open, onClose, language }: {
     <Modal open={open} onClose={onClose} title={copy.title} size="xl" zIndexClass="z-[120]" bodyClassName="px-4 py-4 sm:px-6">
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" aria-label="-1" disabled={date <= today} onClick={() => { setError(null); setDate(shiftDate(date, -1)); }}
+          <button type="button" aria-label="-1" disabled={date <= today} onClick={() => changeDate(shiftDate(date, -1))}
             className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--border)] disabled:opacity-30">
             <ChevronLeft className="h-4 w-4" />
           </button>
-          <input type="date" value={date} min={today} onChange={(event) => { if (event.target.value) { setError(null); setDate(event.target.value); } }}
+          <input type="date" value={date} min={today} onChange={(event) => { if (event.target.value) changeDate(event.target.value); }}
             className="pos-input h-10 w-auto" />
-          <button type="button" aria-label="+1" onClick={() => { setError(null); setDate(shiftDate(date, 1)); }}
+          <button type="button" aria-label="+1" onClick={() => changeDate(shiftDate(date, 1))}
             className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--border)]">
             <ChevronRight className="h-4 w-4" />
           </button>
-          {date !== today && <button type="button" onClick={() => { setError(null); setDate(today); }}
+          {date !== today && <button type="button" onClick={() => changeDate(today)}
             className="h-10 rounded-lg border border-[var(--border)] px-3 text-sm">{copy.today}</button>}
           <button type="button" onClick={() => { setRefreshing(true); void load(date); }} aria-label="Refresh"
             className="ml-auto inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--border)] text-[var(--muted)]">
@@ -165,13 +185,18 @@ export function TableSlotAvailabilityModal({ open, onClose, language }: {
                     const state = table.slots[time] ?? "busy";
                     if (state === "past") return null;
                     const actionable = (state === "available" || state === "blocked") && Boolean(table.id) && !grid.setupRequired;
-                    const pending = busyKey === `${table.id}:${time}`;
+                    const change = table.id ? pending.get(`${table.id}|${time}`) : undefined;
+                    const selected = change !== undefined;
+                    const chipClass = !selected ? STATE_CLASS[state]
+                      : change ? "border-rose-500 border-dashed bg-rose-500/30 text-rose-800 ring-2 ring-rose-500/40 dark:text-rose-100"
+                        : "border-emerald-500 border-dashed bg-emerald-500/30 text-emerald-800 ring-2 ring-emerald-500/40 dark:text-emerald-100";
                     return (
-                      <button key={time} type="button" disabled={!actionable || busyKey !== null}
-                        onClick={() => void toggle(table, time, state)}
+                      <button key={time} type="button" disabled={!actionable || saving} aria-pressed={selected}
+                        onClick={() => toggle(table, time, state)}
                         aria-label={`${table.label} ${time}: ${state === "available" ? copy.close : state === "blocked" ? copy.reopen : copy.busy}`}
-                        className={`inline-flex min-h-9 min-w-[4.25rem] items-center justify-center gap-1 rounded-lg border px-2 text-sm font-semibold tabular-nums transition-colors disabled:cursor-default ${STATE_CLASS[state]}`}>
-                        {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : state === "blocked" ? <LockKeyhole className="h-3.5 w-3.5" /> : null}
+                        className={`inline-flex min-h-9 min-w-[4.25rem] items-center justify-center gap-1 rounded-lg border px-2 text-sm font-semibold tabular-nums transition-colors disabled:cursor-default ${chipClass}`}>
+                        {selected ? (change ? <LockKeyhole className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5" />)
+                          : state === "blocked" ? <LockKeyhole className="h-3.5 w-3.5" /> : null}
                         {time}
                       </button>
                     );
@@ -180,6 +205,20 @@ export function TableSlotAvailabilityModal({ open, onClose, language }: {
               </li>
             ))}
           </ul>}
+
+        {(pending.size > 0 || savedFlash) && (
+          <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-2 border-t border-[var(--border)] bg-[var(--card)]/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+            {pending.size > 0 ? <>
+              <span className="text-sm font-semibold tabular-nums">{pending.size} {copy.changes}</span>
+              <button type="button" disabled={saving} onClick={() => setPending(new Map())}
+                className="ml-auto h-10 rounded-lg border border-[var(--border)] px-4 text-sm">{copy.discard}</button>
+              <button type="button" disabled={saving} onClick={() => void save()}
+                className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#C9A88B] px-5 text-sm font-semibold text-zinc-950 disabled:opacity-60">
+                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}{copy.save}
+              </button>
+            </> : <span className="inline-flex items-center gap-1.5 text-sm text-emerald-700 dark:text-emerald-300"><Check className="h-4 w-4" />{copy.saved}</span>}
+          </div>
+        )}
       </div>
     </Modal>
   );

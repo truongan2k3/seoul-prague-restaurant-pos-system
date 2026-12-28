@@ -1,4 +1,5 @@
 import {
+  grillGuestCountFromPrepOrder,
   grillGuestPrepDisplayName,
   isGrillGuestPrepOrder,
   isGrillMenuItem,
@@ -260,7 +261,7 @@ export const GRILL_FIRST_ORDER_COMPANIONS: Array<{
   },
   {
     id: "leek",
-    names: { vi: "Salad tỏi tây", en: "Leek salad", cs: "Pórkový salát", zh: "葱沙拉" },
+    names: { vi: "Salad tỏi tây", en: "Leek Salad", cs: "Pórkový salát", zh: "葱沙拉" },
   },
   {
     id: "charcoal",
@@ -578,6 +579,8 @@ export type ServerScreenOrderCardLine = {
   isSubitem?: boolean;
   /** Staff table message — acknowledge-only card line. */
   isMessage?: boolean;
+  /** BBQ Sauces + grill sides merged into one line: one tap marks all, no quantity. */
+  isBundle?: boolean;
 };
 
 export type ServerScreenOrderCard = {
@@ -670,6 +673,71 @@ function buildCompanionLinesForParent(
     });
   }
   return { lines, pendingCount };
+}
+
+/** Sides that ride with the BBQ sauces line, in display order. Charcoal stays its own line. */
+const GRILL_BUNDLED_COMPANION_IDS = ["banchan", "garlic", "lettuce", "leek"] as const;
+
+function grillCompanionName(id: string, lang: LanguageCode): string {
+  const companion = GRILL_FIRST_ORDER_COMPANIONS.find((row) => row.id === id);
+  return companion ? companion.names[lang] || companion.names.en : id;
+}
+
+function bbqSaucesLabel(lang: LanguageCode, guests: number): string {
+  const base = lang === "zh" ? "BBQ酱料" : lang === "vi" ? "Nước chấm BBQ" : "BBQ Sauces";
+  return guests > 0 ? `${base} (${guests})` : base;
+}
+
+/**
+ * Kitchen asked for two sub-lines under a grill dish:
+ * "BBQ Sauces (n) - Banchan - Garlic - Lettuce - Leek Salad" and "Charcoal".
+ */
+export function bundleGrillSideLines(input: {
+  sauceLines: ServerScreenOrderCardLine[];
+  companionLines: ServerScreenOrderCardLine[];
+  sauceGuests: number;
+  language: LanguageCode;
+  chinesePrimary?: boolean;
+  showChineseForGrill?: boolean;
+  waveId: string;
+  parentId: string | null;
+}): ServerScreenOrderCardLine[] {
+  const { sauceLines, companionLines, sauceGuests, language, chinesePrimary = false, showChineseForGrill = true } = input;
+  const companionId = (line: ServerScreenOrderCardLine) => line.companionKey?.split("::")[1] ?? "";
+  const bundledSides = GRILL_BUNDLED_COMPANION_IDS
+    .map((id) => companionLines.find((line) => companionId(line) === id))
+    .filter((line): line is ServerScreenOrderCardLine => Boolean(line));
+  const others = companionLines.filter((line) => !bundledSides.includes(line));
+  if (sauceLines.length === 0 && bundledSides.length === 0) return others;
+
+  const labelFor = (lang: LanguageCode) => [
+    ...(sauceLines.length ? [bbqSaucesLabel(lang, sauceGuests)] : []),
+    ...bundledSides.map((line) => grillCompanionName(companionId(line), lang)),
+  ].join(" - ");
+  const primaryLang: LanguageCode = chinesePrimary ? "zh" : language;
+  const name = labelFor(primaryLang);
+  const secondaryLang: LanguageCode | null = chinesePrimary ? "en" : showChineseForGrill && language !== "zh" ? "zh" : null;
+  const secondary = secondaryLang ? labelFor(secondaryLang) : null;
+
+  const parts = [...sauceLines, ...bundledSides];
+  const remainingIds = parts.flatMap((line) =>
+    line.kind === "companion" ? (line.remainingIds.length && line.companionKey ? [line.companionKey] : []) : line.remainingIds);
+  const unitIds = parts.flatMap((line) => line.kind === "companion" ? (line.companionKey ? [line.companionKey] : []) : line.unitIds);
+  const bundle: ServerScreenOrderCardLine = {
+    key: `bundle:${input.waveId}`,
+    kind: "item",
+    name,
+    nameZh: secondary && secondary !== name ? secondary : null,
+    note: null,
+    remainingIds,
+    unitIds,
+    doneCount: remainingIds.length === 0 ? 1 : 0,
+    parentItemId: input.parentId ?? undefined,
+    isGrill: true,
+    isSubitem: true,
+    isBundle: true,
+  };
+  return [bundle, ...others];
 }
 
 /**
@@ -828,6 +896,7 @@ export function buildServerScreenOrderCards(
     const lineOrder: string[] = [];
     const sauceLineMap = new Map<string, ServerScreenOrderCardLine>();
     const sauceLineOrder: string[] = [];
+    let sauceGuests = 0;
 
     const ensureLine = (item: (typeof items)[number], pending: boolean) => {
       const agg = lineAggregateKey(item);
@@ -920,6 +989,7 @@ export function buildServerScreenOrderCards(
         sauceLineMap.set(key, line);
         sauceLineOrder.push(key);
       }
+      sauceGuests += grillGuestCountFromPrepOrder(item) ?? 0;
       if (item.id) line.unitIds.push(item.id);
       if (pending && item.id) line.remainingIds.push(item.id);
       else if (!pending) line.doneCount += 1;
@@ -952,23 +1022,32 @@ export function buildServerScreenOrderCards(
 
     const itemLines = lineOrder.map((key) => lineMap.get(key)!).filter(Boolean);
     const sauceLines = sauceLineOrder.map((key) => sauceLineMap.get(key)!).filter(Boolean);
-    // Messages first, then grill dishes; sauces + companions stay under grill parent.
+    // Grill dishes first (sauces + sides stay under the grill parent), then messages.
     itemLines.sort((a, b) => {
-      const aMsg = a.isMessage ? 0 : 1;
-      const bMsg = b.isMessage ? 0 : 1;
-      if (aMsg !== bMsg) return aMsg - bMsg;
       const aGrill = a.isGrill ? 0 : 1;
       const bGrill = b.isGrill ? 0 : 1;
       if (aGrill !== bGrill) return aGrill - bGrill;
+      const aMsg = a.isMessage ? 0 : 1;
+      const bMsg = b.isMessage ? 0 : 1;
+      if (aMsg !== bMsg) return aMsg - bMsg;
       return 0;
+    });
+    const nestedLines = bundleGrillSideLines({
+      sauceLines,
+      companionLines,
+      sauceGuests,
+      language,
+      chinesePrimary,
+      showChineseForGrill,
+      waveId,
+      parentId: companionParentId,
     });
     const lines: ServerScreenOrderCardLine[] = [];
     let nestedPlaced = false;
     const placeNestedUnderGrill = () => {
       if (nestedPlaced) return;
       nestedPlaced = true;
-      lines.push(...sauceLines);
-      lines.push(...companionLines);
+      lines.push(...nestedLines);
     };
     for (const line of itemLines) {
       lines.push(line);
@@ -979,9 +1058,9 @@ export function buildServerScreenOrderCards(
         placeNestedUnderGrill();
       }
     }
-    if (!nestedPlaced && (sauceLines.length > 0 || companionLines.length > 0)) {
+    if (!nestedPlaced && nestedLines.length > 0) {
       // Grill set missing from wave (done/cancelled) — keep sauces/companions on this card.
-      lines.unshift(...sauceLines, ...companionLines);
+      lines.unshift(...nestedLines);
     }
 
     const ageFrom =

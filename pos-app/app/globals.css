@@ -1209,3 +1209,9 @@ input[type="search"] {
 html[data-cfd-checkout] [data-xmas-bottom] {
   display: none !important;
 }
+
+/* Floor map: hand nudging right to show the drag-to-pay gesture. */
+@keyframes swipe-hint {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(14px); }
+}

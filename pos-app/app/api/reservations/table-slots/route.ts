@@ -39,27 +39,46 @@ export async function GET(request: Request) {
   }
 }
 
-/** Close or reopen one start time for one table. */
+type SlotChange = { tableId: string; date: string; time: string; blocked: boolean };
+
+function parseChange(value: unknown): SlotChange | null {
+  const row = value as Partial<SlotChange> | null;
+  if (!row || typeof row.tableId !== "string" || typeof row.date !== "string" || !DATE_RE.test(row.date)
+    || typeof row.time !== "string" || !TIME_RE.test(row.time) || typeof row.blocked !== "boolean") return null;
+  return { tableId: row.tableId, date: row.date, time: row.time, blocked: row.blocked };
+}
+
+/** Close or reopen start times: one change, or several ({ changes: [...] }) saved at once. */
 export async function POST(request: Request) {
   const auth = await readAuthSession();
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const body = await request.json().catch(() => null) as { tableId?: unknown; date?: unknown; time?: unknown; blocked?: unknown } | null;
-  if (!body || typeof body.tableId !== "string" || typeof body.date !== "string" || !DATE_RE.test(body.date)
-    || typeof body.time !== "string" || !TIME_RE.test(body.time) || typeof body.blocked !== "boolean") {
+  const body = await request.json().catch(() => null) as { changes?: unknown } | null;
+  const raw = Array.isArray(body?.changes) ? body.changes : [body];
+  const changes = raw.map(parseChange);
+  if (!changes.length || changes.length > 500 || changes.some((change) => !change)) {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   }
   const today = todayIsoDateInVenue();
-  if (body.date < today) return NextResponse.json({ error: "This day has passed." }, { status: 400 });
-  const db = createSupabaseAdmin();
-  const { data, error } = await db.from("tables").select("id, blocked_slots").eq("id", body.tableId).maybeSingle();
-  if (error) {
-    if (/blocked_slots/i.test(error.message)) return NextResponse.json({ error: SETUP_ERROR, code: "SETUP_REQUIRED" }, { status: 503 });
-    return NextResponse.json({ error: error.message }, { status: 400 });
+  if ((changes as SlotChange[]).some((change) => change.date < today)) {
+    return NextResponse.json({ error: "This day has passed." }, { status: 400 });
   }
-  if (!data) return NextResponse.json({ error: "Table not found." }, { status: 404 });
-  const next = toggleTableSlotBlock((data as { blocked_slots?: string[] | null }).blocked_slots,
-    tableSlotKey(body.date, body.time), body.blocked, today);
-  const update = await db.from("tables").update({ blocked_slots: next }).eq("id", body.tableId);
-  if (update.error) return NextResponse.json({ error: update.error.message }, { status: 400 });
-  return NextResponse.json({ ok: true, blockedSlots: next });
+  const byTable = new Map<string, SlotChange[]>();
+  for (const change of changes as SlotChange[]) byTable.set(change.tableId, [...(byTable.get(change.tableId) ?? []), change]);
+  const db = createSupabaseAdmin();
+  const saved: Record<string, string[]> = {};
+  for (const [tableId, tableChanges] of byTable) {
+    const { data, error } = await db.from("tables").select("id, blocked_slots").eq("id", tableId).maybeSingle();
+    if (error) {
+      if (/blocked_slots/i.test(error.message)) return NextResponse.json({ error: SETUP_ERROR, code: "SETUP_REQUIRED" }, { status: 503 });
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    if (!data) return NextResponse.json({ error: "Table not found." }, { status: 404 });
+    let next = (data as { blocked_slots?: string[] | null }).blocked_slots ?? [];
+    for (const change of tableChanges) next = toggleTableSlotBlock(next, tableSlotKey(change.date, change.time), change.blocked, today);
+    const update = await db.from("tables").update({ blocked_slots: next }).eq("id", tableId);
+    if (update.error) return NextResponse.json({ error: update.error.message }, { status: 400 });
+    saved[tableId] = next;
+  }
+  const single = byTable.size === 1 ? Object.values(saved)[0] : undefined;
+  return NextResponse.json({ ok: true, saved, ...(single ? { blockedSlots: single } : {}) });
 }

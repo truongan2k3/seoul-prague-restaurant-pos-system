@@ -495,7 +495,7 @@ export function GuestChatWidget({ page, liftAboveBookCta = false }: Props) {
             setPhase("start");
           }
         }}
-        className={`fixed z-[90] flex items-center gap-2 rounded-full border border-[#C9A88B]/40 bg-[#0B0B0C] px-4 py-3 text-sm font-medium text-[#F5EDE4] shadow-[0_12px_40px_rgba(0,0,0,0.45)] transition hover:border-[#C9A88B] hover:bg-[#141416] ${fabPosition} ${
+        className={`fixed z-[90] flex items-center gap-2 [html[data-guest-dialog=open]_&]:hidden rounded-full border border-[#C9A88B]/40 bg-[#0B0B0C] px-4 py-3 text-sm font-medium text-[#F5EDE4] shadow-[0_12px_40px_rgba(0,0,0,0.45)] transition hover:border-[#C9A88B] hover:bg-[#141416] ${fabPosition} ${
           open ? "pointer-events-none opacity-0" : "opacity-100"
         }`}
         aria-label="Chat with us"

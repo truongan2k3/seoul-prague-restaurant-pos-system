@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Activity, Calendar, ChevronDown, ChevronLeft, ChevronRight, Eye, LayoutGrid, MapPin, Pencil, Plus, Sparkles, Users } from "lucide-react";
+import { Activity, AlertTriangle, Calendar, ChevronDown, ChevronLeft, ChevronRight, Eye, LayoutGrid, MapPin, Pencil, Plus, Sparkles, Users } from "lucide-react";
 import { GuestReturningBadge } from "@/components/guest-returning-badge";
 import { GuestRedFlagBadge } from "@/components/guest-red-flag-badge";
 import { ReservationChangeTimeline } from "@/components/reservation-change-timeline";
@@ -77,6 +77,7 @@ import {
   type ReservationCancelReasonId,
 } from "@/lib/reservation-cancel-reasons";
 import { TableAvailabilityDashboard } from "@/components/table-availability-dashboard";
+import { findDuplicateBookings, phoneTail } from "@/lib/reservation-duplicates";
 
 async function confirmReservationWithEmail(reservationId: string) {
   const response = await fetch("/api/reservations/confirm", {
@@ -362,6 +363,14 @@ export function ReservationsView({ tables, onRefreshTables, onPlanOnFloor }: Res
     }
     return { anchorDate };
   }, [period, anchorDate, customFrom, customTo]);
+
+  // Same guest (last 5 phone digits) holding more than one active booking from today on.
+  const duplicateBookings = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return findDuplicateBookings(reservations, today);
+  }, [reservations]);
+  const reservationsById = useMemo(() => new Map(reservations.map((row) => [row.id, row])), [reservations]);
 
   const filtered = useMemo(() => {
     const byPeriod = filterReservationsByPeriod(reservations, period, periodOptions);
@@ -1019,6 +1028,11 @@ export function ReservationsView({ tables, onRefreshTables, onPlanOnFloor }: Res
                           phoneLabel={translate("resSourcePhoneCall")}
                           onlineLabel={translate("resSourceOnline")}
                         />
+                        {duplicateBookings.has(row.id) ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-amber-400/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-200 sm:text-xs">
+                            <AlertTriangle className="h-3 w-3" aria-hidden />{translate("resDuplicateBadge")}
+                          </span>
+                        ) : null}
                         <GuestRedFlagBadge
                           compact
                           email={row.guestEmail}
@@ -1032,6 +1046,27 @@ export function ReservationsView({ tables, onRefreshTables, onPlanOnFloor }: Res
                         {row.guestPhone ? ` · ${row.guestPhone}` : ""}
                         {row.bookingCode ? ` · ${row.bookingCode}` : ""}
                       </p>
+                      {(() => {
+                        const others = (duplicateBookings.get(row.id) ?? [])
+                          .map((id) => reservationsById.get(id)).filter((other): other is ReservationRecord => Boolean(other));
+                        if (!others.length) return null;
+                        return (
+                          <div role="alert" className="mt-2 rounded-lg border border-amber-400/40 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-100 sm:text-sm">
+                            <p className="flex items-start gap-1.5 font-medium"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+                              {translate("resDuplicateWarning").replace("{tail}", phoneTail(row.guestPhone) ?? "")}</p>
+                            <ul className="mt-1 space-y-0.5 pl-5">
+                              {others.map((other) => (
+                                <li key={other.id}>
+                                  <button type="button" onClick={() => setDetailsId(other.id)} className="text-left underline decoration-amber-500/50 underline-offset-2 hover:decoration-amber-600">
+                                    {other.guestName} · {formatDateTime(other.reservedAt)} · {other.partySize} {translate("partySize").toLowerCase()}
+                                    {other.bookingCode ? ` · ${other.bookingCode}` : ""} · {translate(reservationStatusLabelKey(other.status))}
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        );
+                      })()}
                       {(() => {
                         const submittedAt =
                           row.guestSubmittedAt ??

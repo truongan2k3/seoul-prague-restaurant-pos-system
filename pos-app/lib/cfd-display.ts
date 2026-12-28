@@ -12,7 +12,15 @@ export type CfdEventName =
   | "START_CHECKOUT"
   | "PAYMENT_SUCCESS"
   | "CANCEL_CHECKOUT"
-  | "GUEST_WELCOME";
+  | "GUEST_WELCOME"
+  | "VOUCHER_APPLIED";
+
+/** Staff applied a gift voucher to a bill — green celebration on the CFD (ephemeral). */
+export interface CfdVoucherAppliedPayload {
+  amountCzk: number;
+  code?: string;
+  tableLabel?: string | null;
+}
 
 /** Ephemeral reception welcome — not persisted (6s overlay on CFD). */
 export interface CfdWelcomePayload {
@@ -66,6 +74,7 @@ export interface CfdEventPayload {
   PAYMENT_SUCCESS: { tableNumber?: string };
   CANCEL_CHECKOUT: Record<string, never>;
   GUEST_WELCOME: CfdWelcomePayload;
+  VOUCHER_APPLIED: CfdVoucherAppliedPayload;
 }
 
 export interface CfdPersistedSnapshot {
@@ -343,7 +352,7 @@ export async function sendCfdEvent<E extends CfdEventName>(
 ): Promise<void> {
   if (event === "START_CHECKOUT") {
     scheduleCheckoutPersist(payload as CfdCheckoutPayload);
-  } else if (event === "GUEST_WELCOME") {
+  } else if (event === "GUEST_WELCOME" || event === "VOUCHER_APPLIED") {
     // Welcome is ephemeral overlay only — do not touch checkout/thank-you persistence.
   } else {
     if (checkoutPersistTimer) {
@@ -385,6 +394,7 @@ export function subscribeCfdEvents(handlers: {
   onPaymentSuccess: (payload?: CfdEventPayload["PAYMENT_SUCCESS"]) => void;
   onCancelCheckout: () => void;
   onGuestWelcome?: (payload: CfdWelcomePayload) => void;
+  onVoucherApplied?: (payload: CfdVoucherAppliedPayload) => void;
   onResubscribed?: () => void;
 }): () => void {
   let disposed = false;
@@ -425,6 +435,11 @@ export function subscribeCfdEvents(handlers: {
       .on("broadcast", { event: "GUEST_WELCOME" }, ({ payload }) => {
         if (payload && typeof payload === "object" && handlers.onGuestWelcome) {
           handlers.onGuestWelcome(payload as CfdWelcomePayload);
+        }
+      })
+      .on("broadcast", { event: "VOUCHER_APPLIED" }, ({ payload }) => {
+        if (payload && typeof payload === "object" && handlers.onVoucherApplied) {
+          handlers.onVoucherApplied(payload as CfdVoucherAppliedPayload);
         }
       })
       .subscribe((status) => {

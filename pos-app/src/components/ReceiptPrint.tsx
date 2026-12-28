@@ -10,6 +10,8 @@ import {
   formatReceiptTime,
   receiptGuestLines,
   type ReceiptData,
+  receiptVoucherLabel,
+  receiptVoucherValue,
 } from "@/lib/receipt-calculations";
 import { formatReceiptQtyTimesPrice } from "@/lib/receipt-line-format";
 import type { ReceiptBrandingVisibility } from "@/lib/receipt-branding";
@@ -173,6 +175,7 @@ export function ReceiptBodyContent({
   const showSubtotal =
     data.discountAmount > 0 ||
     data.tip > 0 ||
+    (data.voucherAmount ?? 0) > 0 ||
     Math.abs(data.subtotal - data.grandTotal) > 0.009;
 
   return (
@@ -253,6 +256,12 @@ export function ReceiptBodyContent({
           <div className="receipt-total-row">
             <span>{data.discountLabel ?? "Sleva:"}</span>
             <span className="receipt-total-value">{formatReceiptAmount(data.discountAmount)}</span>
+          </div>
+        )}
+        {(data.voucherAmount ?? 0) > 0 && (
+          <div className="receipt-total-row">
+            <span>{receiptVoucherLabel(data)}</span>
+            <span className="receipt-total-value">{receiptVoucherValue(data, formatReceiptAmount)}</span>
           </div>
         )}
         {data.tip > 0 && (

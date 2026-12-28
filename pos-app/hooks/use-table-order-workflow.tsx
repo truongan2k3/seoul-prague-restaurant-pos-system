@@ -135,8 +135,14 @@ export function useTableOrderWorkflow({
     (code: VoucherCode) => {
       void refreshAppliedVouchers();
       setVoucherAppliedFlash(code);
+      // Guest-facing display: green "voucher redeemed" animation with the amount.
+      void sendCfdEvent("VOUCHER_APPLIED", {
+        amountCzk: Number(code.denominationCzk) || 0,
+        code: code.code,
+        tableLabel: tables.find((table) => table.id === code.appliedTableId)?.label ?? null,
+      });
     },
-    [refreshAppliedVouchers],
+    [refreshAppliedVouchers, tables],
   );
 
   const applyVoucherCode = useCallback(

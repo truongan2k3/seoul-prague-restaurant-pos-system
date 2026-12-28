@@ -362,6 +362,13 @@ export function VoucherPurchaseView({ content }: { content: WebsiteContent }) {
             <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/55 lg:text-base">
               {copy.subtitle}
             </p>
+            <div role="note" className="mt-5 flex max-w-xl items-start gap-3 rounded-2xl border border-[#C9A88B]/30 bg-[#C9A88B]/[0.07] px-4 py-3">
+              <Mail className="mt-0.5 h-5 w-5 shrink-0 text-[#C9A88B]" aria-hidden />
+              <p className="text-sm leading-relaxed text-white/75">
+                <strong className="font-semibold text-[#F5EDE4]">{copy.digitalNoticeTitle}.</strong>{" "}
+                {copy.digitalNoticeBody}
+              </p>
+            </div>
           </div>
           <label className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/15 bg-white/[0.03] px-4 py-2 text-sm">
             <Globe className="h-4 w-4 text-[#C9A88B]" />

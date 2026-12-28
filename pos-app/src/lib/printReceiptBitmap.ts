@@ -6,6 +6,8 @@ import {
   formatReceiptTime,
   receiptGuestLines,
   type ReceiptData,
+  receiptVoucherLabel,
+  receiptVoucherValue,
 } from "@/lib/receipt-calculations";
 import {
   kitchenBitmapWeights,
@@ -301,6 +303,7 @@ export async function buildBitmapReceiptHtml(
   const showSubtotal =
     data.discountAmount > 0 ||
     data.tip > 0 ||
+    (data.voucherAmount ?? 0) > 0 ||
     Math.abs(data.subtotal - data.grandTotal) > 0.009;
 
   if (showSubtotal) {
@@ -313,6 +316,9 @@ export async function buildBitmapReceiptHtml(
       typography.totalsPx,
       weights.secondary,
     );
+  }
+  if ((data.voucherAmount ?? 0) > 0) {
+    pushSplit(receiptVoucherLabel(data), receiptVoucherValue(data, formatReceiptAmount), typography.totalsPx, weights.secondary);
   }
   if (data.tip > 0) {
     pushSplit("Spropitné:", formatReceiptAmount(data.tip), typography.totalsPx, weights.secondary);

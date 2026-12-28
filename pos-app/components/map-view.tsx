@@ -497,7 +497,8 @@ export function MapView({
         </div>
         {/* Larger screens: vertical panel on the right, cards ready to drag onto tables. */}
         <div className="hidden min-h-0 lg:flex">
-          <MapReservationSidebar key={viewDateIso} dateIso={viewDateIso}
+          <MapReservationSidebar key={viewDateIso} dateIso={viewDateIso} defaultExpanded={planning}
+            onUnassignReservation={assignment.unassignReservation}
             reservations={plannedReservations} selectedId={assignment.selectedId} busyId={assignment.busyId}
             disabled={editMode} onSelect={assignment.select} onPointerDown={assignment.start} onCollapse={assignment.cancel}
             onUnassign={assignment.unassign} unassignTargeted={assignment.targetId === UNASSIGN_DROP_TARGET} />

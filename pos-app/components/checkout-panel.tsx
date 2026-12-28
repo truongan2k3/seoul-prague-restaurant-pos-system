@@ -1745,6 +1745,11 @@ export function CheckoutPanel({
       splitCount: 1,
       enablePriceRounding: settings.enablePriceRounding,
     });
+    // Applied gift vouchers come off the guest bill too (after discount, before tip).
+    const provisionalVoucher = Math.min(
+      voucherRawTotal,
+      Math.max(0, provisionalTotals.subtotal - provisionalTotals.discountAmount),
+    );
 
     void printProvisionalBill({
       tableId,
@@ -1761,10 +1766,11 @@ export function CheckoutPanel({
         discountValue,
         discountAmount: provisionalTotals.discountAmount,
         tip: provisionalTip,
-        grandTotal: provisionalTotals.grandTotal,
-        amountDueNow: provisionalTotals.grandTotal,
+        grandTotal: Math.max(0, provisionalTotals.grandTotal - provisionalVoucher),
+        amountDueNow: Math.max(0, provisionalTotals.grandTotal - provisionalVoucher),
         splitMode: "total",
         splitCount: 1,
+        ...(provisionalVoucher > 0 ? { voucherDiscountAmount: provisionalVoucher, voucherCodes } : {}),
       },
     });
   };

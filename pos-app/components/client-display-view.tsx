@@ -17,8 +17,10 @@ import {
   subscribeCfdEvents,
   type CfdCheckoutPayload,
   type CfdClientState,
+  type CfdVoucherAppliedPayload,
   type CfdWelcomePayload,
 } from "@/lib/cfd-display";
+import { CfdVoucherRedeemedOverlay } from "@/components/cfd-voucher-redeemed-overlay";
 import { subscribeToPostgresRowChanges } from "@/lib/realtime-subscribe";
 import {
   cfdSlideshowItemDuration,
@@ -594,6 +596,8 @@ export function ClientDisplayView({
   const [secondsLeft, setSecondsLeft] = useState(THANK_YOU_SECONDS);
   const [panelOpen, setPanelOpen] = useState(false);
   const [welcome, setWelcome] = useState<CfdWelcomeContent | null>(null);
+  const [voucherFlash, setVoucherFlash] = useState<(CfdVoucherAppliedPayload & { key: number }) | null>(null);
+  const clearVoucherFlash = useCallback(() => setVoucherFlash(null), []);
   const clientStateRef = useRef(clientState);
   const checkoutRef = useRef(checkout);
   const thankYouStartedAtRef = useRef<number | null>(null);
@@ -704,6 +708,10 @@ export function ClientDisplayView({
       },
       onGuestWelcome: (payload: CfdWelcomePayload) => {
         showWelcome(payload);
+      },
+      onVoucherApplied: (payload: CfdVoucherAppliedPayload) => {
+        setPanelOpen(false);
+        setVoucherFlash({ ...payload, key: Date.now() });
       },
     };
 
@@ -906,6 +914,10 @@ export function ClientDisplayView({
           restaurantName={brandName}
           onDone={clearWelcome}
         />
+      ) : null}
+
+      {voucherFlash ? (
+        <CfdVoucherRedeemedOverlay key={voucherFlash.key} content={voucherFlash} language={language} onDone={clearVoucherFlash} />
       ) : null}
 
       {/* Same reservation popup + looping sound as main POS; sync via realtime Confirm. */}

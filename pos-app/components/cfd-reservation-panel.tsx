@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, Plus, Users, X } from "lucide-react";
+import { LayoutGrid, Loader2, Plus, Users, X } from "lucide-react";
+import { CfdFloorMapView, cfdFloorCopy } from "@/components/cfd-floor-map-view";
 import {
   canCheckIn,
   filterReservationsByPeriod,
@@ -84,6 +85,7 @@ function receptionTableBadgeClass(status: ReservationRecord["status"]): string {
 export function CfdReservationPanel({ open, onClose, language, onWelcome, website }: Props) {
   const { settings } = useSettings();
   const [rows, setRows] = useState<ReservationRecord[]>([]);
+  const [showFloor, setShowFloor] = useState(false);
   const [tables, setTables] = useState<RestaurantTable[]>([]);
   const [loading, setLoading] = useState(false);
   const [reservationsConnected, setReservationsConnected] = useState(false);
@@ -290,6 +292,12 @@ export function CfdReservationPanel({ open, onClose, language, onWelcome, websit
           </h2>
         </div>
         <div className="flex items-center gap-2">
+          {!showCreate ? (
+            <button type="button" onClick={() => setShowFloor(true)} aria-label={cfdFloorCopy(language).button}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#C9A88B]/45 bg-[#C9A88B]/10 px-3.5 py-2.5 text-sm font-semibold text-[#E8D5C4] transition hover:bg-[#C9A88B]/20">
+              <LayoutGrid className="h-4 w-4" /><span className="hidden sm:inline">{cfdFloorCopy(language).button}</span>
+            </button>
+          ) : null}
           {!showCreate ? <TableSlotAvailabilityButton language={language}
             className="rounded-full! border-emerald-400/40! px-3.5! py-2.5! text-emerald-200!" /> : null}
           {!showCreate ? (
@@ -320,6 +328,9 @@ export function CfdReservationPanel({ open, onClose, language, onWelcome, websit
         </div>
       </div>
 
+      {showFloor && open && !showCreate ? (
+        <CfdFloorMapView tables={tables} reservations={rows} language={language} onClose={() => setShowFloor(false)} />
+      ) : null}
       {showCreate ? (
         <div className="cfd-fade-enter min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">
           <ReservationBookingView

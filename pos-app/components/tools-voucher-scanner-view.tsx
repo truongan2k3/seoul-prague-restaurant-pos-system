@@ -1,5 +1,7 @@
 "use client";
 
+import { sendCfdEvent } from "@/lib/cfd-display";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Camera, Check, Gift, Search } from "lucide-react";
@@ -224,6 +226,12 @@ export function ToolsVoucherScannerView({ returnTo = "pos" }: { returnTo?: "pos"
       }
       if (payload.code) setVoucher(payload.code);
       setPhase("success");
+      // Guest-facing display: green "voucher redeemed" animation with the amount.
+      void sendCfdEvent("VOUCHER_APPLIED", {
+        amountCzk: Number((payload.code ?? voucher).denominationCzk) || 0,
+        code: (payload.code ?? voucher).code,
+        tableLabel: selectedTable.label,
+      });
     } catch {
       setError("Could not apply voucher.");
     } finally {

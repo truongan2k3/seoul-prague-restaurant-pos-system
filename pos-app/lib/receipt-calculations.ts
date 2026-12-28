@@ -34,6 +34,9 @@ export interface ReceiptData extends ReceiptGuest {
   discountLabel?: string;
   discountPercent?: number;
   tip: number;
+  /** Gift voucher value deducted from the bill (CELKEM is already net of it). */
+  voucherAmount?: number;
+  voucherCodes?: string[];
   grandTotal: number;
   paymentMethod: PaymentMethod;
   amountGiven?: number;
@@ -272,6 +275,8 @@ export function buildReceiptData(input: {
     discountLabel,
     discountPercent,
     tip,
+    voucherAmount: (input.payment.voucherDiscountAmount ?? 0) > 0 ? input.payment.voucherDiscountAmount : undefined,
+    voucherCodes: input.payment.voucherCodes?.length ? input.payment.voucherCodes : undefined,
     grandTotal,
     paymentMethod: input.payment.paymentMethod,
     amountGiven: input.provisional ? undefined : input.payment.amountGiven,
@@ -334,3 +339,14 @@ export function buildTestReceiptData(business: ReceiptData["business"]): Receipt
 }
 
 export { RECEIPT_BUSINESS };
+
+/** Receipt label for the gift voucher line, e.g. "Dárkový poukaz SP-AB12:". */
+export function receiptVoucherLabel(data: Pick<ReceiptData, "voucherCodes">): string {
+  const codes = (data.voucherCodes ?? []).filter(Boolean);
+  return `Dárkový poukaz${codes.length ? ` ${codes.join(", ")}` : ""}:`;
+}
+
+/** Voucher amount as shown on the receipt (negative: it reduces what the guest pays). */
+export function receiptVoucherValue(data: Pick<ReceiptData, "voucherAmount">, format: (n: number) => string): string {
+  return `-${format(data.voucherAmount ?? 0)}`;
+}

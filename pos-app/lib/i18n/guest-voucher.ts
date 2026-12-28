@@ -4,6 +4,9 @@ export type GuestVoucherCopy = {
   eyebrow: string;
   title: string;
   subtitle: string;
+  /** E-voucher notice: sent by email, no printed card yet. */
+  digitalNoticeTitle: string;
+  digitalNoticeBody: string;
   loading: string;
   unavailable: string;
   stepChoose: string;
@@ -77,6 +80,9 @@ export type GuestVoucherCopy = {
 const en: GuestVoucherCopy = {
   eyebrow: "Gift vouchers",
   title: "Give Seoul Prague",
+  digitalNoticeTitle: "Electronic voucher",
+  digitalNoticeBody:
+    "Your voucher is a digital e-voucher sent to your email after payment is confirmed. A printed (physical) version is not available yet — simply show the email with the QR code to staff when you visit.",
   subtitle:
     "Purchase a gift voucher for friends or family. Pay by bank transfer or Czech banking QR — codes arrive by email after we confirm your payment (within 24 hours).",
   loading: "Loading…",
@@ -156,6 +162,9 @@ const cs: GuestVoucherCopy = {
   ...en,
   eyebrow: "Dárkové vouchery",
   title: "Darujte Seoul Prague",
+  digitalNoticeTitle: "Elektronický poukaz",
+  digitalNoticeBody:
+    "Poukaz je elektronický a po potvrzení platby vám přijde e-mailem. Tištěná (fyzická) verze zatím není k dispozici — při návštěvě stačí ukázat e-mail s QR kódem obsluze.",
   subtitle:
     "Kupte dárkový voucher pro přátele nebo rodinu. Zaplaťte převodem nebo českým bankovním QR — kódy pošleme e-mailem po ověření platby (do 24 hodin).",
   loading: "Načítání…",
@@ -232,6 +241,9 @@ const vi: GuestVoucherCopy = {
   ...en,
   eyebrow: "Voucher quà tặng",
   title: "Tặng Seoul Prague",
+  digitalNoticeTitle: "Voucher điện tử",
+  digitalNoticeBody:
+    "Voucher là voucher điện tử, được gửi đến email của bạn sau khi thanh toán được xác nhận. Hiện nhà hàng chưa có bản cứng (in giấy) — khi đến, bạn chỉ cần đưa email có mã QR cho nhân viên.",
   subtitle:
     "Mua voucher quà tặng cho bạn bè hoặc gia đình. Thanh toán chuyển khoản hoặc QR ngân hàng Séc — mã gửi email sau khi chúng tôi xác nhận (trong 24 giờ).",
   loading: "Đang tải…",
@@ -308,6 +320,9 @@ const de: GuestVoucherCopy = {
   ...en,
   eyebrow: "Geschenkgutscheine",
   title: "Schenken Sie Seoul Prague",
+  digitalNoticeTitle: "Elektronischer Gutschein",
+  digitalNoticeBody:
+    "Der Gutschein ist ein elektronischer E-Gutschein und wird nach Zahlungsbestätigung per E-Mail zugeschickt. Eine gedruckte Version gibt es derzeit noch nicht — zeigen Sie beim Besuch einfach die E-Mail mit dem QR-Code.",
   subtitle:
     "Kaufen Sie einen Geschenkgutschein für Freunde oder Familie. Zahlen Sie per Überweisung oder tschechischem Banking-QR — Codes per E-Mail nach Bestätigung (innerhalb von 24 Stunden).",
   loading: "Laden…",
@@ -384,6 +399,9 @@ const ko: GuestVoucherCopy = {
   ...en,
   eyebrow: "기프트 바우처",
   title: "Seoul Prague를 선물하세요",
+  digitalNoticeTitle: "전자 상품권",
+  digitalNoticeBody:
+    "상품권은 결제 확인 후 이메일로 발송되는 전자 상품권입니다. 현재 실물(종이) 상품권은 제공되지 않습니다. 방문 시 QR 코드가 있는 이메일을 직원에게 보여주세요.",
   subtitle:
     "친구나 가족을 위한 기프트 바우처를 구매하세요. 계좌이체 또는 체코 은행 QR로 결제 — 확인 후 24시간 내 이메일로 코드가 발송됩니다.",
   loading: "불러오는 중…",

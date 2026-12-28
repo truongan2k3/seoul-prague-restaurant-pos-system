@@ -31,3 +31,23 @@ export function findDuplicateBookings(
   }
   return result;
 }
+
+/**
+ * Staff search over bookings: guest name, email, phone (digits, any format),
+ * booking code, referral code and notes. Every word must match.
+ */
+export function matchesReservationSearch(
+  row: Pick<ReservationRecord, "guestName" | "guestEmail" | "guestPhone" | "bookingCode" | "notes" | "referralCode">,
+  query: string,
+): boolean {
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const haystack = [row.guestName, row.guestEmail, row.guestPhone, row.bookingCode, row.referralCode, row.notes]
+    .filter(Boolean).join(" ").toLowerCase();
+  const phoneDigits = (row.guestPhone ?? "").replace(/\D/g, "");
+  return words.every((word) => {
+    if (haystack.includes(word)) return true;
+    const digits = word.replace(/\D/g, "");
+    return digits.length >= 3 && digits === word.replace(/[\s+()-]/g, "") && phoneDigits.includes(digits);
+  });
+}

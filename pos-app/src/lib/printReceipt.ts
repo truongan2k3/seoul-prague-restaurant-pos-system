@@ -7,6 +7,8 @@ import {
   formatReceiptTime,
   receiptGuestLines,
   type ReceiptData,
+  receiptVoucherLabel,
+  receiptVoucherValue,
 } from "@/lib/receipt-calculations";
 import { formatEurFromCzk } from "@/lib/currency";
 import {
@@ -268,6 +270,7 @@ export function buildReceiptEscPosLines(
   const showSubtotal =
     data.discountAmount > 0 ||
     data.tip > 0 ||
+    (data.voucherAmount ?? 0) > 0 ||
     Math.abs(data.subtotal - data.grandTotal) > 0.009;
 
   if (showSubtotal) {
@@ -277,6 +280,9 @@ export function buildReceiptEscPosLines(
     lines.push(
       padLine(data.discountLabel ?? "Sleva:", formatReceiptAmount(data.discountAmount)),
     );
+  }
+  if ((data.voucherAmount ?? 0) > 0) {
+    lines.push(padLine(receiptVoucherLabel(data), receiptVoucherValue(data, formatReceiptAmount)));
   }
   if (data.tip > 0) {
     lines.push(padLine("Spropitné:", formatReceiptAmount(data.tip)));

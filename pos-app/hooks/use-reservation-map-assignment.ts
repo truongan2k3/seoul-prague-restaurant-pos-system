@@ -135,6 +135,8 @@ export function useReservationMapAssignment({ tables, reservations, disabled, du
     }
   };
   const unassign = () => { if (selected) void assign(selected.id, ""); };
+  /** Remove the table from one booking (swipe its card left). */
+  const unassignReservation = (reservationId: string) => { void assign(reservationId, ""); };
   return { selected, selectedId, dragging, targetId, busyId, error, eligibleIds, dragX, dragY, overrideTarget, confirmOverride,
-    select, start, cancel, activateTable, unassign };
+    select, start, cancel, activateTable, unassign, unassignReservation };
 }

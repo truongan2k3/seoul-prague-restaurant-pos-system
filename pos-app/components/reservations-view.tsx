@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Activity, AlertTriangle, Calendar, ChevronDown, ChevronLeft, ChevronRight, Eye, LayoutGrid, MapPin, Pencil, Plus, Sparkles, Users } from "lucide-react";
+import { Activity, AlertTriangle, Calendar, Search, X, ChevronDown, ChevronLeft, ChevronRight, Eye, LayoutGrid, MapPin, Pencil, Plus, Sparkles, Users } from "lucide-react";
 import { GuestReturningBadge } from "@/components/guest-returning-badge";
 import { GuestRedFlagBadge } from "@/components/guest-red-flag-badge";
 import { ReservationChangeTimeline } from "@/components/reservation-change-timeline";
@@ -77,7 +77,7 @@ import {
   type ReservationCancelReasonId,
 } from "@/lib/reservation-cancel-reasons";
 import { TableAvailabilityDashboard } from "@/components/table-availability-dashboard";
-import { findDuplicateBookings, phoneTail } from "@/lib/reservation-duplicates";
+import { findDuplicateBookings, matchesReservationSearch, phoneTail } from "@/lib/reservation-duplicates";
 
 async function confirmReservationWithEmail(reservationId: string) {
   const response = await fetch("/api/reservations/confirm", {
@@ -256,6 +256,9 @@ export function ReservationsView({ tables, onRefreshTables, onPlanOnFloor }: Res
   const [customFrom, setCustomFrom] = useState(() => toDateInputValue(new Date()));
   const [customTo, setCustomTo] = useState(() => toDateInputValue(new Date()));
   const [statusFilter, setStatusFilter] = useState<ReservationStatusFilter>("all");
+  /** Search across all loaded bookings (any date) by name, email, phone or code. */
+  const [searchQuery, setSearchQuery] = useState("");
+  const searching = searchQuery.trim().length > 0;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -373,6 +376,10 @@ export function ReservationsView({ tables, onRefreshTables, onPlanOnFloor }: Res
   const reservationsById = useMemo(() => new Map(reservations.map((row) => [row.id, row])), [reservations]);
 
   const filtered = useMemo(() => {
+    if (searching) {
+      return filterReservationsByStatus(reservations.filter((row) => matchesReservationSearch(row, searchQuery)), statusFilter)
+        .sort((a, b) => b.reservedAt.getTime() - a.reservedAt.getTime());
+    }
     const byPeriod = filterReservationsByPeriod(reservations, period, periodOptions);
     const byStatus = filterReservationsByStatus(byPeriod, statusFilter);
     // Today / day view: pending & confirmed first; completed / cancelled at the bottom.
@@ -380,7 +387,7 @@ export function ReservationsView({ tables, onRefreshTables, onPlanOnFloor }: Res
       return sortReservationsForDayList(byStatus);
     }
     return [...byStatus].sort((a, b) => a.reservedAt.getTime() - b.reservedAt.getTime());
-  }, [reservations, period, statusFilter, periodOptions]);
+  }, [reservations, period, statusFilter, periodOptions, searching, searchQuery]);
 
   const stats = useMemo(
     () => computeReservationStats(filterReservationsByPeriod(reservations, period, periodOptions)),
@@ -415,7 +422,7 @@ export function ReservationsView({ tables, onRefreshTables, onPlanOnFloor }: Res
   };
 
   const upcomingGroups = useMemo(() => {
-    if (period !== "upcoming") return [];
+    if (period !== "upcoming" || searching) return [];
     const map = new Map<string, ReservationRecord[]>();
     for (const row of filtered) {
       const dateKey = toDateInputValue(row.reservedAt);
@@ -446,7 +453,7 @@ export function ReservationsView({ tables, onRefreshTables, onPlanOnFloor }: Res
         reservations: rows,
       };
     });
-  }, [filtered, period, dateNavLocale]);
+  }, [filtered, period, dateNavLocale, searching]);
 
   const showDayNav = period === "day";
   const isTodayAnchor = anchorDate === toDateInputValue(new Date());
@@ -953,6 +960,17 @@ export function ReservationsView({ tables, onRefreshTables, onPlanOnFloor }: Res
               ) : null}
             </div>
 
+            <label className="relative mt-2.5 block">
+              <span className="sr-only">{translate("resSearchLabel")}</span>
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]" aria-hidden />
+              <input type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder={translate("resSearchPlaceholder")} className="pos-input w-full pl-9 pr-9" />
+              {searching ? <button type="button" onClick={() => setSearchQuery("")} aria-label={translate("close")}
+                className="absolute right-2 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-[var(--muted)] hover:bg-[var(--accent)]">
+                <X className="h-4 w-4" /></button> : null}
+            </label>
+            {searching ? <p className="mt-1.5 text-xs text-[var(--muted)]">{translate("resSearchResults").replace("{count}", String(filtered.length))}</p> : null}
+
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               {STATUS_FILTER_OPTIONS.map(({ value, labelKey }) => (
                 <button
@@ -1257,7 +1275,7 @@ export function ReservationsView({ tables, onRefreshTables, onPlanOnFloor }: Res
                 </article>
               );
 
-              if (period === "upcoming") {
+              if (period === "upcoming" && !searching) {
                 return (
                   <div className="space-y-4">
                     {upcomingGroups.map((group) => {

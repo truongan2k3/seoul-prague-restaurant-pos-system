@@ -38,6 +38,9 @@ interface TableCardProps {
   onPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void;
 }
 
+/** Order lines visible on a floor card (the rest collapse into "+N"). */
+const ORDER_LINES_SHOWN = 3;
+
 export function TableCard({
   table,
   menuItems = [],
@@ -99,12 +102,14 @@ export function TableCard({
       </div>
 
       {table.status !== "empty" && displayOrders.length > 0 && (
+        // No inner scrolling: a scroll area inside the card swallowed the
+        // drag-to-pay swipe. Show the first lines and a "+N" counter instead.
         <ul
-          className={`mt-2 min-h-0 flex-1 space-y-0.5 overflow-y-auto border-t border-black/5 pt-2 dark:border-white/10 ${
-            isRound ? "max-h-12 text-center" : "max-h-16"
+          className={`mt-2 min-h-0 flex-1 space-y-0.5 overflow-hidden border-t border-black/5 pt-2 dark:border-white/10 ${
+            isRound ? "text-center" : ""
           }`}
         >
-          {displayOrders.map((item, index) => (
+          {displayOrders.slice(0, displayOrders.length > ORDER_LINES_SHOWN ? ORDER_LINES_SHOWN - 1 : ORDER_LINES_SHOWN).map((item, index) => (
             <li
               key={item.id ?? `${table.id}-${index}-${item.menuItemId ?? "x"}-${item.name}-${item.notes ?? ""}`}
               className="flex items-center justify-between gap-1 truncate text-xs text-[var(--foreground)]/85"
@@ -115,6 +120,9 @@ export function TableCard({
               </span>
             </li>
           ))}
+          {displayOrders.length > ORDER_LINES_SHOWN ? (
+            <li className="text-xs font-semibold text-[var(--muted)]">+{displayOrders.length - (ORDER_LINES_SHOWN - 1)}</li>
+          ) : null}
         </ul>
       )}
 
@@ -124,14 +132,15 @@ export function TableCard({
           title={plannedReservation.entries?.map((entry) => entry.displayLabel).join("\n") ?? plannedReservation.displayLabel}
         >
           {plannedReservation.entries?.length ? (
-            <div className="max-h-14 space-y-1 overflow-y-auto overscroll-contain [scrollbar-width:thin]">
-              {plannedReservation.entries.map((entry) => (
+            <div className="space-y-1 overflow-hidden">
+              {plannedReservation.entries.slice(0, plannedReservation.entries.length > 3 ? 2 : 3).map((entry) => (
                 <div key={entry.id} className="flex items-center gap-1 border-l-2 border-[var(--pos-champagne)]/40 pl-1.5" title={entry.displayLabel}>
                   <span className="shrink-0">{entry.timeLabel}</span>
                   <span className="min-w-0 flex-1 truncate text-[var(--foreground)]/80">{entry.guestName}</span>
                   <span className="shrink-0 text-[9px]">{entry.partySize}p</span>
                 </div>
               ))}
+              {plannedReservation.entries.length > 3 ? <div className="pl-1.5 text-[9px] text-[var(--muted)]">+{plannedReservation.entries.length - 2}</div> : null}
             </div>
           ) : <p className="truncate">{table.status !== "empty" ? "↳ " : ""}{plannedReservation.displayLabel}</p>}
         </div>

@@ -288,8 +288,8 @@ export function MapView({
   const [swipeHintDismissed, dismissSwipeHint] = useSwipeHintDismissed();
   const swipeEnabled = (table: RestaurantTable) => Boolean(onQuickCheckout) && !editMode && !planning
     && !assignment.selected && table.status !== "empty" && table.paymentStatus !== "paid";
-  const withSwipe = (table: RestaurantTable, card: React.ReactNode) => (
-    <SwipeToCheckout enabled={swipeEnabled(table)} label={translate("mapSwipePay")} onCheckout={() => onQuickCheckout?.(table.id)}>
+  const withSwipe = (table: RestaurantTable, card: React.ReactNode, touchAction: "pan-y" | "none" = "pan-y") => (
+    <SwipeToCheckout enabled={swipeEnabled(table)} touchAction={touchAction} label={translate("mapSwipePay")} onCheckout={() => onQuickCheckout?.(table.id)}>
       {card}
     </SwipeToCheckout>
   );
@@ -480,6 +480,7 @@ export function MapView({
                     plannedReservation={plannedFor(table.id)}
                     onClick={() => activateTable(table)}
                   />,
+                  "none",
                 )}
               </div>
             );

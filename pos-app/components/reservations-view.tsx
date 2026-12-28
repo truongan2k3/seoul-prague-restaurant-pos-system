@@ -958,16 +958,7 @@ export function ReservationsView({ tables, onRefreshTables, onPlanOnFloor }: Res
                   />
                 </div>
               ) : null}
-              <label className="relative ml-auto block w-full min-w-[11rem] sm:w-56">
-                <span className="sr-only">{translate("resSearchLabel")}</span>
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--muted)]" aria-hidden />
-                <input type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)}
-                  placeholder={translate("resSearchPlaceholderShort")} title={translate("resSearchPlaceholder")}
-                  className="pos-input h-8 w-full py-1 pl-8 pr-8 text-xs sm:text-sm [&::-webkit-search-cancel-button]:hidden" />
-                {searching ? <button type="button" onClick={() => setSearchQuery("")} aria-label={translate("close")}
-                  className="absolute right-1 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-[var(--muted)] hover:bg-[var(--accent)]">
-                  <X className="h-3.5 w-3.5" /></button> : null}
-              </label>
+              <ReservationSearchBox query={searchQuery} onSearch={setSearchQuery} />
             </div>
 
             {searching ? <p className="mt-1.5 text-xs text-[var(--muted)]">{translate("resSearchResults").replace("{count}", String(filtered.length))}</p> : null}
@@ -1680,5 +1671,41 @@ export function ReservationsView({ tables, onRefreshTables, onPlanOnFloor }: Res
         onExpire={() => setUndoEntry(null)}
       />
     </div>
+  );
+}
+
+/**
+ * Typing stays inside this small box (no re-render of the whole bookings view);
+ * the list is filtered only on Enter or the search button.
+ */
+function ReservationSearchBox({ query, onSearch }: {
+  query: string;
+  onSearch: (value: string) => void;
+}) {
+  const { translate } = useApp();
+  const [draft, setDraft] = useState(query);
+  const active = query.trim().length > 0;
+  const submit = () => onSearch(draft.trim());
+  const clear = () => { setDraft(""); onSearch(""); };
+  return (
+    <form role="search" className="ml-auto flex w-full min-w-[12rem] items-center gap-1 sm:w-64"
+      onSubmit={(event) => { event.preventDefault(); submit(); }}>
+      <label className="relative block min-w-0 flex-1">
+        <span className="sr-only">{translate("resSearchLabel")}</span>
+        <input type="search" value={draft} onChange={(event) => setDraft(event.target.value)}
+          enterKeyHint="search" autoComplete="off"
+          placeholder={translate("resSearchPlaceholderShort")} title={translate("resSearchPlaceholder")}
+          className="pos-input h-8 w-full py-1 pl-2.5 pr-7 text-xs sm:text-sm [&::-webkit-search-cancel-button]:hidden" />
+        {draft || active ? <button type="button" onClick={clear} aria-label={translate("close")}
+          className="absolute right-1 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-[var(--muted)] hover:bg-[var(--accent)]">
+          <X className="h-3.5 w-3.5" /></button> : null}
+      </label>
+      <button type="submit" aria-label={translate("resSearchLabel")} title={translate("resSearchLabel")}
+        className={`inline-flex h-8 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors ${
+          active ? "border-[#C9A88B] bg-[#C9A88B]/20 text-[#8a6a4f] dark:text-[#E8D5C4]"
+            : "border-[var(--border)] text-[var(--muted)] hover:bg-[var(--accent)]"}`}>
+        <Search className="h-4 w-4" aria-hidden />
+      </button>
+    </form>
   );
 }

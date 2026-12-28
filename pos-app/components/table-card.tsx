@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { Pencil } from "lucide-react";
 import { FloorTableIndicator } from "@/components/floor-table-indicator";
 import { useSettings } from "@/contexts/settings-context";
@@ -38,8 +38,26 @@ interface TableCardProps {
   onPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void;
 }
 
-/** Order lines visible on a floor card (the rest collapse into "+N"). */
+/** Order lines visible on a floor card at once; longer orders page through. */
 const ORDER_LINES_SHOWN = 3;
+const ORDER_PAGE_MS = 5000;
+
+// One shared ticker for every card (cards flip together, one timer in total).
+let pageTick = 0;
+let pageTimer: ReturnType<typeof setInterval> | null = null;
+const pageListeners = new Set<() => void>();
+function subscribePageTick(listener: () => void) {
+  pageListeners.add(listener);
+  if (!pageTimer) {
+    pageTimer = setInterval(() => { pageTick += 1; pageListeners.forEach((fn) => fn()); }, ORDER_PAGE_MS);
+  }
+  return () => {
+    pageListeners.delete(listener);
+    if (!pageListeners.size && pageTimer) { clearInterval(pageTimer); pageTimer = null; }
+  };
+}
+const getPageTick = () => pageTick;
+const getServerPageTick = () => 0;
 
 export function TableCard({
   table,
@@ -63,6 +81,12 @@ export function TableCard({
   const occupiedSince = resolveTableOccupiedSince(table, displayOrders);
   const showPlannedReservation = table.status === "empty" && plannedReservation != null;
 
+  const pageTickValue = useSyncExternalStore(subscribePageTick, getPageTick, getServerPageTick);
+  const pageCount = Math.max(1, Math.ceil(displayOrders.length / ORDER_LINES_SHOWN));
+  const page = pageTickValue % pageCount;
+  const pagedOrders = displayOrders
+    .map((item, index) => ({ item, index }))
+    .slice(page * ORDER_LINES_SHOWN, page * ORDER_LINES_SHOWN + ORDER_LINES_SHOWN);
   const cardClassName = `flex h-full w-full flex-col border p-2.5 text-left shadow-sm transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pos-champagne)]/50 sm:p-3 ${
     compact ? "min-h-[100px] max-h-none rounded-xl" : "min-h-[120px] max-h-[176px] rounded-xl"
   } ${isRound && !compact ? "aspect-square max-h-[140px] items-center justify-center text-center rounded-full" : ""} ${statusStyles[table.status]} ${
@@ -109,10 +133,10 @@ export function TableCard({
             isRound ? "text-center" : ""
           }`}
         >
-          {displayOrders.slice(0, displayOrders.length > ORDER_LINES_SHOWN ? ORDER_LINES_SHOWN - 1 : ORDER_LINES_SHOWN).map((item, index) => (
+          {pagedOrders.map(({ item, index }) => (
             <li
-              key={item.id ?? `${table.id}-${index}-${item.menuItemId ?? "x"}-${item.name}-${item.notes ?? ""}`}
-              className="flex items-center justify-between gap-1 truncate text-xs text-[var(--foreground)]/85"
+              key={`${page}-${item.id ?? `${table.id}-${index}-${item.menuItemId ?? "x"}-${item.name}-${item.notes ?? ""}`}`}
+              className="flex items-center justify-between gap-1 truncate text-xs text-[var(--foreground)]/85 motion-safe:animate-[table-card-page_400ms_ease-out]"
             >
               <span className="min-w-0 truncate">
                 {orderItemDisplayName(item, menuItems, language)}{" "}
@@ -120,8 +144,12 @@ export function TableCard({
               </span>
             </li>
           ))}
-          {displayOrders.length > ORDER_LINES_SHOWN ? (
-            <li className="text-xs font-semibold text-[var(--muted)]">+{displayOrders.length - (ORDER_LINES_SHOWN - 1)}</li>
+          {pageCount > 1 ? (
+            <li aria-hidden className="flex items-center gap-1 pt-0.5">
+              {Array.from({ length: pageCount }, (_, dot) => (
+                <span key={dot} className={`h-1 rounded-full transition-all ${dot === page ? "w-3 bg-[var(--foreground)]/60" : "w-1 bg-[var(--foreground)]/25"}`} />
+              ))}
+            </li>
           ) : null}
         </ul>
       )}

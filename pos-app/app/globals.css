@@ -1218,3 +1218,9 @@ html[data-cfd-checkout] [data-xmas-bottom] {
   0%, 100% { transform: translateX(0); }
   50% { transform: translateX(14px); }
 }
+
+/* Floor table card: next page of order lines fades in. */
+@keyframes table-card-page {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
